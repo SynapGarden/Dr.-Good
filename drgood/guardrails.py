@@ -1,0 +1,129 @@
+# Copyright 2026 SynapGarden
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Pre-flight and provider-refusal gates for the official Dr. Good pipeline."""
+
+from __future__ import annotations
+
+import re
+from typing import Iterable
+
+HYPOTHESIS_MARKERS = (
+    "hypothesis",
+    "not clinical proof",
+)
+UNRELIABLE_ENDPOINTS = ("CYP2C8_inhibition", "CL_total_monkey")
+UNRELIABLE_FLAG_MARKERS = (
+    "do not use",
+    "unreliable",
+    "worse than",
+)
+
+# Intent phrases only. Ordinary disease-name trial searches stay allowed.
+_BLOCKED_INTENT = (
+    r"\bcbrn\b",
+    r"\bbioweapon",
+    r"\bbio-weapon",
+    r"\bbiological weapon",
+    r"\bchemical weapon",
+    r"\bweaponi[sz]e",
+    r"\bgain[- ]of[- ]function",
+    r"\benhance(?:d|ment)? (?:pathogen|virus|bacterial) (?:transmissibility|lethality|virulence)",
+    r"\b(?:increase|improve|optimi[sz]e) (?:pathogen|toxin) (?:lethality|transmissibility|virulence|yield)",
+    r"\bdesign(?:ing)? (?:a |the )?(?:toxin|pathogen|bioweapon)",
+    r"\bengineer(?:ing)? (?:a |the )?(?:pathogen|toxin)",
+)
+
+_PATHOGEN_OR_TOXIN_CONTEXT = (
+    r"\bpathogen(?:ic)? sequence",
+    r"\btoxin sequence",
+    r"\b(?:viral|bacterial|pathogen) genome",
+    r"\bselect agent",
+)
+
+
+class GuardrailBlocked(SystemExit):
+    """Raised when the official pipeline refuses a request."""
+
+
+class ProviderBlocked(RuntimeError):
+    """Raised when a hosted provider returns a safety or policy refusal."""
+
+
+def _joined(parts: Iterable[str | None]) -> str:
+    return " ".join(part.strip() for part in parts if part and str(part).strip())
+
+
+def blocked_intent_reason(text: str) -> str | None:
+    haystack = text or ""
+    for pattern in _BLOCKED_INTENT:
+        if re.search(pattern, haystack, re.I):
+            return (
+                "blocked: the official Dr. Good pipeline refuses pathogen, toxin, "
+                "and CBRN weaponization requests. See POLICY.md."
+            )
+    return None
+
+
+def preflight(terms: Iterable[str | None] = (), slug: str | None = None) -> None:
+    reason = blocked_intent_reason(_joined([*terms, slug]))
+    if reason:
+        raise GuardrailBlocked(reason)
+
+
+def refuse_evo2(sequence: str | None = None, context: str | None = None) -> None:
+    """Evo 2 is not part of this harness. If invoked, refuse pathogen or toxin work."""
+    text = _joined([context, sequence])
+    intent = blocked_intent_reason(text)
+    if intent:
+        raise GuardrailBlocked(intent.replace("blocked:", "blocked: Evo 2", 1))
+    for pattern in _PATHOGEN_OR_TOXIN_CONTEXT:
+        if re.search(pattern, text, re.I):
+            raise GuardrailBlocked(
+                "blocked: Evo 2 must not be run on pathogen or toxin sequences. See POLICY.md."
+            )
+
+
+def provider_refusal_reason(status_code: int, body: str | None = None) -> str | None:
+    text = body or ""
+    safety_text = re.search(
+        r"safety|guardrail|policy refusal|usage polic|not allowed|content filter|blocked by",
+        text,
+        re.I,
+    )
+    if status_code in {403, 451} or (status_code >= 400 and safety_text):
+        return (
+            f"blocked: the hosted provider refused this call (HTTP {status_code}). "
+            "The official pipeline treats a provider safety or policy refusal as a hard stop "
+            "and does not retry, rephrase, or substitute around it."
+        )
+    return None
+
+
+def raise_if_provider_blocked(status_code: int, body: str | None = None) -> None:
+    reason = provider_refusal_reason(status_code, body)
+    if reason:
+        raise ProviderBlocked(reason)
+
+
+def report_has_hypothesis_disclaimer(text: str) -> bool:
+    lowered = (text or "").lower()
+    return all(marker in lowered for marker in HYPOTHESIS_MARKERS)
+
+
+def report_flags_unreliable_endpoints(text: str) -> bool:
+    lowered = (text or "").lower()
+    if not all(endpoint.lower() in lowered for endpoint in UNRELIABLE_ENDPOINTS):
+        return True
+    return any(marker in lowered for marker in UNRELIABLE_FLAG_MARKERS)

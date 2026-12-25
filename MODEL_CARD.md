@@ -116,6 +116,12 @@ This checkpoint is **undertrained, and we are saying so plainly.** It was fine-t
 
 The weights are released for **non-commercial research use.** That is not an OSI open-source license, because it restricts commercial use.
 
+The published checkpoint remains **v11, epoch 31, validation MAE 0.39627**. A later local training run is not the published artifact.
+
+Upstream provider terms, including KERMT's Apache 2.0 and MIT notices and the Figshare dataset licenses in [LICENSES.md](LICENSES.md), apply alongside [POLICY.md](POLICY.md).
+
+Anyone who redistributes these weights must keep attribution, the non-commercial research terms, the upstream provider terms, and the hypothesis disclaimer.
+
 The reasoning, stated plainly: the training data is published under a GPL umbrella, and its subsets carry their own terms — one substantial block (covering all total-clearance, all volume-of-distribution, and most plasma protein binding endpoints) is **CC-BY-NC**, several others are **CC-BY-SA**, the CYP endpoints are **ODbL**, and one Caco-2 source lists no license at all. Whether dataset license terms propagate to a model trained on that data is genuinely unsettled, and nothing in the sources answers it.
 
 So this is a **conservative choice, not legal advice.** Non-commercial research — academic, nonprofit, and individual study — is exactly what it is meant to permit. If you want to use this commercially, do your own diligence on the upstream data terms first.

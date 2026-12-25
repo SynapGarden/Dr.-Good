@@ -75,6 +75,8 @@ Stage C uses hosted NVIDIA NIM services: MolMIM, DiffDock, and Boltz-2. GenMol i
 
 A hosted API is not the same thing as open-source code in this repository. Confirm that your NVIDIA key and terms allow the use you intend, including any publication of generated molecules or scores.
 
+Upstream provider terms apply alongside [POLICY.md](POLICY.md). If a hosted NVIDIA model returns a safety or policy refusal, that refusal is a hard stop.
+
 ## 8. What this page is not
 
 This page is a project license map, not legal advice. See [DISCLAIMER.md](DISCLAIMER.md) for the research-use and no-warranty notice.

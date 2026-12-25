@@ -21,6 +21,8 @@ from typing import Any
 
 import requests
 
+from drgood.guardrails import raise_if_provider_blocked
+
 USER_AGENT = "DrGoodHarness/0.2 (research; https://github.com/SynapGarden/Dr.-Good)"
 RETRY_STATUSES = {429, 500, 502, 503, 504}
 
@@ -50,6 +52,7 @@ def request(
                 raise
             time.sleep(min(2 ** attempt, 16))
             continue
+        raise_if_provider_blocked(response.status_code, getattr(response, "text", "") or "")
         if response.status_code in RETRY_STATUSES and attempt < retries:
             time.sleep(min(2 ** attempt, 16))
             continue

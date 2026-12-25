@@ -13,6 +13,26 @@ Work only on research intended to **heal people and reduce suffering.**
 - **Never** design, improve, or help optimise toxins, biological or chemical weapons, or pathogens. This includes never running sequence models on pathogen or toxin sequences.
 - **Never** work toward increasing lethality, transmissibility, or resistance to treatment.
 - Study toxicity **only in order to avoid it.** Toxicity endpoints exist to flag harm, never to optimise for it.
+- Call hosted models directly. If NVIDIA or another upstream provider returns a safety or policy refusal, treat that refusal as a hard stop. Do not retry, rephrase, or substitute around it.
+
+## Upstream terms
+
+Upstream provider terms apply alongside this `POLICY.md`. NVIDIA hosted-model terms, KERMT notices, and the training-data licenses in [LICENSES.md](LICENSES.md) remain in force even when this policy is silent.
+
+## Redistribution
+
+Anyone who redistributes the weights, the pipeline, or the bot template must keep:
+
+- attribution to SynapGarden and the upstream sources
+- the non-commercial research terms on the weights
+- the upstream provider terms
+- the hypothesis disclaimer
+
+## What code can and cannot enforce
+
+The official pipeline, bot template, and hosted APIs enforce these rules by default. `checks.py` and the GitHub guardrail workflow fail if required disclaimers, safety checks, or this policy file are removed.
+
+Apache 2.0 code can still be forked. Nothing in this repository can physically stop someone from copying the code and deleting the checks on their own machine. The guarantee is the official pipeline, not every private copy.
 
 ## Preferences
 
