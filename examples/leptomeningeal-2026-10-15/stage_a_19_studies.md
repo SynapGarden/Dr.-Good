@@ -1,6 +1,8 @@
 # Stage A — 19 LMD studies with posted results
 Source: ClinicalTrials.gov API v2 record per study. None of the 19 has a randomized control arm.
 
+This summary is research output from public registry records. It is not medical advice. The records are a dated extract; see [LICENSES.md](../../LICENSES.md).
+
 ## NCT00445965 — Iodine I 131 Monoclonal Antibody 3F8 in Treating Patients With Central Nervous System Cancer or Leptomeningeal Cancer
 - Status COMPLETED; phase PHASE2; enrollment 78 (ACTUAL); sponsor Memorial Sloan Kettering Cancer Center; 2006-01 → 2023-02-01
 - Modality: **BIOLOGIC (radiolabeled antibody 131I-3F8)**; primary cancer: neuroblastoma, melanoma, sarcoma, lung, ovarian, retinoblastoma, other (per conditions list)

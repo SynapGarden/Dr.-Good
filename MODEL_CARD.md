@@ -1,6 +1,8 @@
 # Model card — Dr. Good KERMT multitask ADMET model (checkpoint v11)
 
-This is the molecular-property model used by **[Dr. Good](https://github.com/SynapGarden/Dr.-Good)**, a disease-agnostic clinical evidence pipeline. In that pipeline the trial evidence is the primary output and this model is the validation layer — it exists to show the apparatus behaves sensibly on chemistry we already understand, not to discover drugs. It is published on its own in case the weights are useful to someone else.
+This is the molecular-property model used by **[Dr. Good](https://github.com/SynapGarden/Dr.-Good)**, a disease-agnostic clinical evidence pipeline. In that pipeline the trial evidence is the primary output and this model is the validation layer — it exists to show the apparatus behaves sensibly on chemistry we already understand, not to discover drugs. It is published on its own at [SynapG/dr-good-kermt-admet](https://huggingface.co/SynapG/dr-good-kermt-admet) in case the weights are useful to someone else.
+
+This model card describes research software. The weights and their predictions are not medical advice, not a diagnosis, and not a treatment recommendation. Every score is a hypothesis. See [DISCLAIMER.md](DISCLAIMER.md).
 
 ## What this model does
 
@@ -94,6 +96,7 @@ Per-endpoint units are documented in [docs/ADMET_LEGEND.md](docs/ADMET_LEGEND.md
 ## Files
 
 - `model.pt` — v11 checkpoint, epoch 31. SHA-256 `98C57DAA10BCF39C79017FAEF1C74AB362B724A0FCE1E0FE449130862AAE76B9`, 203,288,014 bytes.
+- Weights: [huggingface.co/SynapG/dr-good-kermt-admet](https://huggingface.co/SynapG/dr-good-kermt-admet)
 - Code and pipeline: [github.com/SynapGarden/Dr.-Good](https://github.com/SynapGarden/Dr.-Good)
 
 ## How it was trained
@@ -111,13 +114,13 @@ This checkpoint is **undertrained, and we are saying so plainly.** It was fine-t
 
 ## License
 
-The weights are released for **non-commercial research use.**
+The weights are released for **non-commercial research use.** That is not an OSI open-source license, because it restricts commercial use.
 
 The reasoning, stated plainly: the training data is published under a GPL umbrella, and its subsets carry their own terms — one substantial block (covering all total-clearance, all volume-of-distribution, and most plasma protein binding endpoints) is **CC-BY-NC**, several others are **CC-BY-SA**, the CYP endpoints are **ODbL**, and one Caco-2 source lists no license at all. Whether dataset license terms propagate to a model trained on that data is genuinely unsettled, and nothing in the sources answers it.
 
 So this is a **conservative choice, not legal advice.** Non-commercial research — academic, nonprofit, and individual study — is exactly what it is meant to permit. If you want to use this commercially, do your own diligence on the upstream data terms first.
 
-Code in this repository is Apache 2.0. Full breakdown in [LICENSES.md](LICENSES.md).
+Code in this repository is Apache 2.0. Full breakdown in [LICENSES.md](LICENSES.md). The research-use and no-warranty notice is in [DISCLAIMER.md](DISCLAIMER.md).
 
 ## Acknowledgements
 

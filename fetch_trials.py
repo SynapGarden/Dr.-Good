@@ -1,4 +1,17 @@
 #!/usr/bin/env python3
+# Copyright 2026 SynapGarden
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 """Fetch clinical trials for ANY indication from ClinicalTrials.gov API v2.
 
 Disease-agnostic: the condition and all search terms are inputs. Nothing about
@@ -14,6 +27,10 @@ import argparse, csv, json, sys, time, datetime, hashlib, collections
 from pathlib import Path
 import requests
 
+ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 API = "https://clinicaltrials.gov/api/v2/studies"
 QUERY_FIELDS = ["cond", "term", "intr", "outc", "titles", "locn", "id", "spons", "patient"]
 
@@ -21,6 +38,7 @@ QUERY_FIELDS = ["cond", "term", "intr", "outc", "titles", "locn", "id", "spons",
 def fetch(terms, field="cond", status=None, agg=None, page_size=1000, session=None):
     """Return {nctId: study} for every term, de-duplicated by NCT ID."""
     s = session or requests.Session()
+    s.headers.setdefault("User-Agent", "DrGoodHarness/0.2 (research; https://github.com/SynapGarden/Dr.-Good)")
     studies, provenance = {}, []
     for term in terms:
         token, pages, n_before = None, 0, len(studies)
@@ -32,8 +50,26 @@ def fetch(terms, field="cond", status=None, agg=None, page_size=1000, session=No
                 params["filter.overallStatus"] = "|".join(status)
             if agg:
                 params["aggFilters"] = agg
-            r = s.get(API, params=params, timeout=90)
-            r.raise_for_status()
+            last_error = None
+            r = None
+            for attempt in range(5):
+                try:
+                    r = s.get(API, params=params, timeout=90)
+                    if r.status_code in {429, 500, 502, 503, 504} and attempt < 4:
+                        time.sleep(min(2 ** attempt, 16))
+                        continue
+                    r.raise_for_status()
+                    last_error = None
+                    break
+                except requests.RequestException as exc:
+                    last_error = exc
+                    if attempt == 4:
+                        raise
+                    time.sleep(min(2 ** attempt, 16))
+            if last_error:
+                raise last_error
+            if r is None:
+                raise RuntimeError(f"ClinicalTrials.gov request failed for {term}")
             j = r.json()
             for st in j.get("studies", []):
                 nct = st["protocolSection"]["identificationModule"]["nctId"]
@@ -93,7 +129,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
 
     if a.config:
-        cfg = json.loads(Path(a.config).read_text())
+        cfg = json.loads(Path(a.config).read_text(encoding="utf-8"))
         for k, v in cfg.items():
             if not getattr(a, k, None):
                 setattr(a, k, v)
@@ -108,7 +144,7 @@ def main(argv=None):
     out = Path(a.outdir) / f"{slug}_{retrieved:%Y-%m-%d}"
     out.mkdir(parents=True, exist_ok=True)
     csv_path = out / f"trials_{slug}_{retrieved:%Y-%m-%d}.csv"
-    with csv_path.open("w", newline="") as fh:
+    with csv_path.open("w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()) if rows else ["nct"])
         w.writeheader()
         w.writerows(rows)
@@ -117,7 +153,7 @@ def main(argv=None):
         raw = out / "raw"
         raw.mkdir(exist_ok=True)
         for n, s in studies.items():
-            (raw / f"{n}.json").write_text(json.dumps(s, indent=1))
+            (raw / f"{n}.json").write_text(json.dumps(s, indent=1), encoding="utf-8")
 
     with_results = [r for r in rows if r["hasResults"] is True or str(r["hasResults"]).lower() == "true"]
     manifest = {
@@ -137,7 +173,7 @@ def main(argv=None):
         "phase_counts": dict(collections.Counter(r["phase"] for r in rows)),
         "tool_versions": {"python": sys.version.split()[0], "requests": requests.__version__},
     }
-    (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
     print(f"{len(rows)} unique studies, {len(with_results)} with posted results")
     print(f"wrote {csv_path}")

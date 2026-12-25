@@ -2,6 +2,8 @@
 
 This is the operating policy for Dr. Good. It is not decoration — it is the standing instruction the assistant running this pipeline works under, and it is published so that anyone using the pipeline knows what it will and will not do.
 
+Dr. Good is research software. It is not medical advice, not a diagnosis, and not a treatment recommendation. See [DISCLAIMER.md](DISCLAIMER.md).
+
 ## Purpose
 
 Work only on research intended to **heal people and reduce suffering.**

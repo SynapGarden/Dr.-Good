@@ -2,6 +2,8 @@
 
 Run date: 2026-10-15 (ET). Stages A-C complete; Stage D (KERMT ADMET) status noted below.
 
+This report is research output. It is not medical advice, not a diagnosis, and not a treatment recommendation. Every model score is a hypothesis.
+
 ## 1. What this is, in plain words
 
 **Leptomeningeal disease (LMD)** is what happens when cancer spreads into the thin, fluid-filled lining that wraps the brain and spinal cord. Cancer cells float in the cerebrospinal fluid rather than sitting in one lump, so they are hard to reach with drugs and hard to measure. It is uncommon, it is serious, and it is badly under-studied.
@@ -123,3 +125,5 @@ In every case the cousins MolMIM invented scored worse than the real drug (excep
 ---
 
 **Model scores are hypotheses only — not clinical proof of efficacy or safety.**
+
+This report is research output. It is not medical advice, not a diagnosis, and not a treatment recommendation. See [DISCLAIMER.md](../../DISCLAIMER.md).
