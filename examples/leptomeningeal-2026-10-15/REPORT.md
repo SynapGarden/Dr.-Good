@@ -97,6 +97,8 @@ Checkpoint: v11 epoch-31, val MAE 0.39627. Values are in the model's own units (
 | capecitabine | drug | 3.964 | 4.329 | 4.312 | 0.845 | 0.514 | 0.810 | 1.177 | 4.059 | 4.225 | 4.419 | 4.499 | -0.619 | -0.868 | -0.616 | -0.700 | 0.816 | 0.398 | 4.441 | 1.142 | -3.866 | -3.099 | -0.088 | -0.110 | -0.057 | 0.087 |
 | capecitabine_cousin_4 | cousin | 3.982 | 4.267 | 4.381 | 1.283 | 0.787 | 1.131 | 1.500 | 4.103 | 4.179 | 3.654 | 4.145 | -0.294 | -0.358 | -0.330 | -0.328 | 0.751 | 0.591 | 4.446 | 0.730 | -3.945 | -1.671 | 0.218 | 0.236 | 0.186 | 0.504 |
 
+Unreliable endpoints: `CYP2C8_inhibition` and `CL_total_monkey` perform worse than guessing the dataset average. Do not use them.
+
 ## 5. Honest readout
 
 **Most coherent across trial evidence + docking + affinity:**

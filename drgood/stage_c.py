@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from drgood.envutil import nvidia_api_key
+from drgood.guardrails import ProviderBlocked
 from drgood.http import request, session
 from drgood.io_util import read_json, write_csv, write_json, write_text
 
@@ -124,6 +125,8 @@ def dock(sess, key: str, protein: str, smiles: str) -> dict[str, Any]:
             payload = _poll_if_needed(sess, response, key)
             last_error = None
             break
+        except ProviderBlocked:
+            raise
         except Exception as exc:
             last_error = exc
     if last_error and not payload:
@@ -191,6 +194,27 @@ def run(run_dir: Path) -> dict[str, Any]:
         return status
 
     sess = session()
+    try:
+        return _run_eligible(run_dir, sess, key, eligible, out_dir)
+    except ProviderBlocked as exc:
+        status = {
+            "stage": "C",
+            "ran": False,
+            "blocked": True,
+            "reason": str(exc),
+            "eligible_drugs": len(eligible),
+        }
+        write_json(out_dir / "status.json", status)
+        write_text(
+            out_dir / "summary.md",
+            "# Stage C\n\nStage C was blocked. "
+            + str(exc)
+            + "\nNo substitute scores were generated.\n",
+        )
+        return status
+
+
+def _run_eligible(run_dir, sess, key, eligible, out_dir):
     analog_rows = []
     dock_rows = []
     boltz_rows = []
@@ -202,6 +226,8 @@ def run(run_dir: Path) -> dict[str, Any]:
         kermt_rows.append({"name": drug, "role": "drug", "smiles": smiles, "target": row.get("target") or ""})
         try:
             analogs = generate_analogs(sess, key, smiles)
+        except ProviderBlocked:
+            raise
         except Exception as exc:
             analog_rows.append({"drug": drug, "candidate": drug, "smiles": smiles, "status": f"molmim failed: {exc}"})
             analogs = []
@@ -213,6 +239,8 @@ def run(run_dir: Path) -> dict[str, Any]:
             kermt_rows.append({"name": candidate, "role": "cousin", "smiles": analog, "target": row.get("target") or ""})
             try:
                 docked = dock(sess, key, protein, analog)
+            except ProviderBlocked:
+                raise
             except Exception as exc:
                 docked = {"status": "failed", "details": str(exc), "diffdock_confidence": None}
             dock_rows.append({"drug": drug, "candidate": candidate, "role": "cousin", **docked})
@@ -220,6 +248,8 @@ def run(run_dir: Path) -> dict[str, Any]:
                 cousin_scores.append((docked["diffdock_confidence"], candidate, analog))
         try:
             parent_dock = dock(sess, key, protein, smiles)
+        except ProviderBlocked:
+            raise
         except Exception as exc:
             parent_dock = {"status": "failed", "details": str(exc), "diffdock_confidence": None}
         dock_rows.append({"drug": drug, "candidate": drug, "role": "drug", **parent_dock})
@@ -235,6 +265,8 @@ def run(run_dir: Path) -> dict[str, Any]:
                     scored = boltz_score(sess, key, row["sequence"], candidate_smiles)
                     status = "success"
                     details = ""
+                except ProviderBlocked:
+                    raise
                 except Exception as exc:
                     scored = {"affinity_pred_value": None, "binding_probability": None}
                     status = "failed"

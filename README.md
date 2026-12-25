@@ -71,6 +71,7 @@ Check a finished run:
 
 ```bash
 python checks.py --run runs/leptomeningeal_2026-12-25
+python checks.py --repo
 ```
 
 ## Changing the indication
@@ -124,6 +125,10 @@ The same limits apply in the bot: research use only, no medical advice, and ever
 ## Purpose and guardrails
 
 This project exists to help heal people and reduce suffering. The operating policy is in [POLICY.md](POLICY.md): never design or improve toxins, bioweapons or pathogens; study toxicity only in order to avoid it; prefer unmet, neglected and rare diseases; and treat honesty as part of safety — never invent a number or overstate what a model shows. A score is a hypothesis, not clinical proof.
+
+The official harness refuses pathogen, toxin, and CBRN weaponization requests before any stage runs. A hosted-provider safety refusal is a hard stop. `python checks.py --repo` and the GitHub guardrail workflow fail if required disclaimers, safety checks, or `POLICY.md` are removed.
+
+Apache 2.0 code can still be forked and edited. The guarantee is that this official pipeline, the bot template, and the upstream hosted APIs enforce the rules by default. Redistributors must keep attribution, the non-commercial weight terms, upstream provider terms, and the hypothesis disclaimer.
 
 ## Acknowledgements
 

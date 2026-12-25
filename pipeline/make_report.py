@@ -158,6 +158,8 @@ if K:
             try: return f"{float(v):.3f}"
             except: return v if v else 'missing'
         w(f"| {r['name']} | {r.get('role','')} | "+" | ".join(fmt(r[c]) for c in cols)+" |")
+    w("")
+    w("Unreliable endpoints: `CYP2C8_inhibition` and `CL_total_monkey` perform worse than guessing the dataset average. Do not use them.")
 else:
     w("> **Stage D did not run.** The KERMT model has no hosted API — it needs the owner's local GPU machine **Mothership2** and the v11 checkpoint on its `Z:` drive. Mothership2 was offline (not connected to the Grok Bot desktop app) for the whole of this run, so no ADMET numbers exist for this set. Per the pipeline's own rules, nothing was substituted or estimated. The run can be completed in minutes once Mothership2 is online.")
 w("")

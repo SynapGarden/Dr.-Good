@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from drgood.guardrails import UNRELIABLE_ENDPOINTS
 from drgood.io_util import first_existing, read_csv, read_json, write_json, write_text
 
 
@@ -117,6 +118,16 @@ def run(run_dir: Path) -> Path:
             for row in rows:
                 lines.append("| " + " | ".join(row.get(col, "") for col in cols) + " |")
             lines.append("")
+            flagged = [name for name in UNRELIABLE_ENDPOINTS if name in cols]
+            if flagged:
+                lines.extend(
+                    [
+                        "Unreliable endpoints: "
+                        + ", ".join(f"`{name}`" for name in flagged)
+                        + " perform worse than guessing the dataset average. Do not use them.",
+                        "",
+                    ]
+                )
     else:
         lines.extend(["## KERMT predictions", "", "Stage D did not produce predictions. Nothing was substituted.", ""])
 

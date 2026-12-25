@@ -22,7 +22,8 @@ import sys
 from pathlib import Path
 
 from drgood.envutil import load_env, repo_root
-from drgood.io_util import slugify
+from drgood.guardrails import GuardrailBlocked, preflight
+from drgood.io_util import read_json, slugify
 from drgood import stage_a, stage_b, stage_c, stage_d, stage_e
 
 STAGES = ("A", "B", "C", "D", "E")
@@ -63,6 +64,20 @@ def main(argv: list[str] | None = None) -> int:
         slug = args.slug or slugify(args.term[0])
         stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
         run_dir = Path(args.outdir).expanduser().resolve() / f"{slug}_{stamp}"
+
+    resume_terms: list[str] = []
+    resume_slug = slug
+    manifest_path = run_dir / "manifest.json"
+    if manifest_path.is_file():
+        manifest = read_json(manifest_path)
+        resume_terms = list(manifest.get("search_terms") or [])
+        resume_slug = manifest.get("indication_slug") or slug
+    try:
+        preflight([*(args.term or []), *resume_terms], slug=resume_slug)
+    except GuardrailBlocked as exc:
+        raise SystemExit(str(exc)) from exc
+
+    if not args.run:
         run_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"run folder: {run_dir}")
