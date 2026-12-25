@@ -20,17 +20,26 @@ Read [DISCLAIMER.md](DISCLAIMER.md) before using any output. Dr. Good is researc
 - It is **not** a safety assessment. See [MODEL_CARD.md](MODEL_CARD.md).
 - It is **not** medical advice, and it is **not** a medical device. See [DISCLAIMER.md](DISCLAIMER.md).
 
-## The five stages
+## How the pipeline works
 
-| Stage | What happens | Needs |
-|---|---|---|
-| **A** | Pull and deep-read trials from ClinicalTrials.gov API v2 | nothing — free and keyless |
-| **B** | Find experimental protein structures in the RCSB Protein Data Bank for each target the trials named | nothing |
-| **C** | Generate close chemical analogs (MolMIM or GenMol), dock them against the structure (DiffDock), and score binding twice (Boltz-2) | `NGC_API_KEY` |
-| **D** | Predict 25 absorption/distribution/metabolism/excretion/toxicity properties with the locally fine-tuned KERMT model | a local NVIDIA GPU |
-| **E** | Combine everything into one report with citations | nothing |
+Dr. Good runs five stages, in order. Each stage saves its results so the next stage can use them.
 
-Stages A, B and E are free. Stage C needs a free NVIDIA key. **Stage D needs a local GPU** — there is no hosted option, so most users will run A through C and stop. That is still a complete evidence package.
+**Stage A — Find and read the trials.**  
+The pipeline searches [ClinicalTrials.gov](https://clinicaltrials.gov/) for the disease you name. It keeps the studies that posted results, then records what each trial compared, how many people enrolled, what it measured, and what it found. This stage is free and needs no API key.
+
+**Stage B — Find the protein structures.**  
+From the drugs in those trials, the pipeline identifies the protein each drug acts on, using the drug label. It then looks up an experimental structure of that protein in the [RCSB Protein Data Bank](https://www.rcsb.org/). This stage is free and needs no API key.
+
+**Stage C — Score related molecules.**  
+The pipeline generates close chemical relatives of those drugs with NVIDIA MolMIM or GenMol. It places each molecule in the experimental structure with DiffDock, then scores binding twice with Boltz-2. This stage needs a free NVIDIA API key, stored as `NGC_API_KEY`.
+
+**Stage D — Predict drug properties.**  
+A KERMT model trained for this project predicts 25 properties that describe how a molecule is absorbed, distributed, metabolized, and excreted, and how toxic it may be. This stage runs on your machine and needs a local NVIDIA GPU.
+
+**Stage E — Write the report.**  
+The pipeline combines every result that was actually produced into one report. Each number is cited to the record it came from. This stage is free and needs no API key.
+
+You can run stages A, B, C, and E with no local GPU. Stage C needs only the free NVIDIA key. If you skip Stage D, the report still includes the trial review, the protein structures, and the molecule scores.
 
 ## Quickstart
 
