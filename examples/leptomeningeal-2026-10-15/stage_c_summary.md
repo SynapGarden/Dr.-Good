@@ -1,5 +1,7 @@
 # Stage C — BioNeMo molecule hypotheses (leptomeningeal disease set)
 
+This summary is research output. Docking and binding scores are hypotheses, not clinical proof, and not medical advice.
+
 Date: 2026-10-15 (ET). Generator: **MolMIM** (hosted NVIDIA NIM, CMA-ES, QED objective, min_similarity 0.9, 30 particles, 20 iterations), 5 analogs per drug for 11 eligible small molecules = 55 analogs. Every SMILES is MolMIM output verbatim; none was hand-edited.
 
 Docking: **DiffDock** (hosted NIM), 20 poses per candidate, into the Stage B experimental structure with the co-crystallized ligand and all waters/heteroatoms stripped (single protein chain closest to the reference ligand site). Confidence is DiffDock's own pose confidence for the top pose — higher is better, and it is a pose-plausibility number, not an affinity.

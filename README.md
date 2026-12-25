@@ -10,12 +10,15 @@ The disease is a parameter. It is never baked into the code. The run included he
 
 The **trial curation is the primary output.** The molecular modelling is a validation layer, there to show the pipeline is wired up correctly. This is not a drug discovery engine.
 
+Read [DISCLAIMER.md](DISCLAIMER.md) before using any output. Dr. Good is research software. It is not medical advice, not a diagnosis, and not a treatment recommendation. Every model score is a hypothesis.
+
 ## What this is not
 
 - It does **not** prove that any treatment works. Every model score is a hypothesis.
 - It does **not** replace reading the trial record. Every number it reports is traced back to a record that was actually retrieved; where a record does not contain something, the pipeline says so rather than filling the gap.
 - It does **not** predict whether a drug crosses into the brain or spinal fluid. No endpoint in the model measures that. For a disease like LMD, that is the decisive property, and this pipeline cannot speak to it.
 - It is **not** a safety assessment. See [MODEL_CARD.md](MODEL_CARD.md).
+- It is **not** medical advice, and it is **not** a medical device. See [DISCLAIMER.md](DISCLAIMER.md).
 
 ## The five stages
 
@@ -61,15 +64,17 @@ python fetch_trials.py --term "sickle cell disease" --slug sickle --agg "results
 
 ## Where to get keys
 
-- **ClinicalTrials.gov** — no key needed. The [API v2](https://clinicaltrials.gov/data-api/api) is free and open.
-- **NVIDIA `NGC_API_KEY`** — required for Stage C. Get one free at [build.nvidia.com](https://build.nvidia.com/).
-- **Model weights** — the fine-tuned KERMT checkpoint is hosted on Hugging Face; see [MODEL_CARD.md](MODEL_CARD.md) for the link and license.
+- **ClinicalTrials.gov** — no key needed. The [API v2](https://clinicaltrials.gov/data-api/api) is free and keyless. Use of the records is subject to the [ClinicalTrials.gov Terms and Conditions](https://clinicaltrials.gov/about-site/terms-conditions).
+- **NVIDIA `NGC_API_KEY`** — required for Stage C. Get one at [build.nvidia.com](https://build.nvidia.com/). Those hosted APIs are governed by NVIDIA API terms, not by this repository's Apache license.
+- **Model weights** — the fine-tuned KERMT checkpoint is hosted at [SynapG/dr-good-kermt-admet](https://huggingface.co/SynapG/dr-good-kermt-admet). The weights are released for non-commercial research use. See [MODEL_CARD.md](MODEL_CARD.md) and [LICENSES.md](LICENSES.md).
 
 Keys go in `.env` or your environment. **Never commit them.** `.env` is gitignored.
 
 ## Run it as a Grok Bot
 
 The easiest way to use this is the shareable Grok Bot template. It wraps the whole pipeline in a chat interface: you ask for a disease, and it runs the stages and reports back. Keys are entered through a masked secret window in the chat — they are never pasted into a message, a file, or this repo.
+
+The same limits apply in the bot: research use only, no medical advice, and every model score is a hypothesis. See [DISCLAIMER.md](DISCLAIMER.md).
 
 **[Open the Dr. Good template](https://x.ai/bot/qg44SjIxB-h0bBP9Jj0f2)**
 
@@ -89,7 +94,7 @@ This project exists to help heal people and reduce suffering. The operating poli
 
 ## Acknowledgements
 
-This pipeline is assembled almost entirely from other people's work, generously made public. With thanks to:
+This pipeline is assembled almost entirely from other people's work. Some of that work is open-source code. Some of it is public data or a hosted API with its own terms. With thanks to:
 
 - **[ClinicalTrials.gov](https://clinicaltrials.gov/)** and the U.S. National Library of Medicine, for the trial registry and the free, keyless API v2 that Stage A depends on entirely.
 - **[NVIDIA BioNeMo](https://www.nvidia.com/en-us/clara/bionemo/)** and the hosted NIM microservices at [build.nvidia.com](https://build.nvidia.com/), for the whole of Stage C:
@@ -107,9 +112,13 @@ This pipeline is assembled almost entirely from other people's work, generously 
 
 Above all, thanks to the patients who enrolled in these trials, and the investigators who posted their results. Posted results are what make an evidence pipeline possible at all.
 
-## License
+## License and terms
 
-Code is Apache 2.0. Model weights are released for **non-commercial research use** because the training data contains a non-commercial subset. Full detail and reasoning in [LICENSES.md](LICENSES.md).
+- **Code** in this repository is open source under Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+- **Model weights** are released for **non-commercial research use** because the training data contains a non-commercial subset. That weights license is not an OSI open-source license.
+- **Training data, ClinicalTrials.gov records, and NVIDIA hosted APIs** have their own terms.
+
+Full detail and reasoning in [LICENSES.md](LICENSES.md). The research-use and no-warranty notice is in [DISCLAIMER.md](DISCLAIMER.md). Apache License 2.0 limits liability only to the extent applicable law allows.
 
 ---
 

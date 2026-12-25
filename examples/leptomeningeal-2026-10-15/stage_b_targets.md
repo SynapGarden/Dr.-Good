@@ -1,4 +1,6 @@
 # Stage B — small-molecule targets & structures
+
+This summary is research output. Target names and structures are hypotheses for modelling, not clinical proof.
 | Drug | PubChem CID | SMILES (PubChem) | Target | Target source | PDB | Resolution / method | Bound ligand | File |
 |---|---|---|---|---|---|---|---|---|
 | sapanisertib | 45375953 | `CC(C)N1C2=NC=NC(=C2C(=N1)C3=CC4=C(C=C3)OC(=N4)N)N` | mTOR kinase | ChEMBL mechanism (CHEMBL3545097) → https://europepmc.org/abstract/MED/23085766 | 4JSV | 3.5000 / X-RAY DIFFRACTION | none (ADP; drug not bound). Drug-bound only in PI3Kα 6GVF (2.5 Å, ligand FE5) | /workspace/leptomeningeal/structures/4JSV.cif, /workspace/leptomeningeal/structures/6GVF.cif |
