@@ -71,7 +71,7 @@ RCSB Protein Data Bank structures, PubChem identifiers, ChEMBL annotations, Dail
 
 ## 7. NVIDIA hosted APIs
 
-Stage C uses hosted NVIDIA NIM services: MolMIM or GenMol, DiffDock, and Boltz-2. Those services are accessed with an NVIDIA API key. They are governed by NVIDIA API terms, including the [NVIDIA API Trial Terms of Service](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf) when a trial key is used.
+Stage C uses hosted NVIDIA NIM services: MolMIM, DiffDock, and Boltz-2. GenMol is an alternative generator and is not required by the harness. Those services are accessed with an NVIDIA NIM API key from [build.nvidia.com](https://build.nvidia.com/), stored as `NVIDIA_API_KEY`. They are governed by NVIDIA API terms, including the [NVIDIA API Trial Terms of Service](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf) when a trial key is used.
 
 A hosted API is not the same thing as open-source code in this repository. Confirm that your NVIDIA key and terms allow the use you intend, including any publication of generated molecules or scores.
 

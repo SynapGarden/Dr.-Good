@@ -11,14 +11,19 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import json, os, csv
-B='/workspace/leptomeningeal/'
-A=json.load(open(B+'stage_a_19_studies.json'))
-T=json.load(open(B+'stage_b_targets.json'))
-dd=list(csv.DictReader(open(B+'stage_c/diffdock_results.csv')))
-bz=list(csv.DictReader(open(B+'stage_c/boltz2_results.csv')))
+import argparse, json, os, csv
+from pathlib import Path
+
+parser = argparse.ArgumentParser(description="Rebuild the leptomeningeal example report from a run folder.")
+parser.add_argument("--run", default=".", help="Folder that holds the example stage files.")
+args = parser.parse_args()
+B = str(Path(args.run).resolve()) + os.sep
+A=json.load(open(B+'stage_a_19_studies.json', encoding='utf-8'))
+T=json.load(open(B+'stage_b_targets.json', encoding='utf-8'))
+dd=list(csv.DictReader(open(B+'stage_c/diffdock_results.csv', encoding='utf-8')))
+bz=list(csv.DictReader(open(B+'stage_c/boltz2_results.csv', encoding='utf-8')))
 kp=B+'stage_d/predictions_lmd_v11.csv'
-K=list(csv.DictReader(open(kp))) if os.path.exists(kp) else []
+K=list(csv.DictReader(open(kp, encoding='utf-8'))) if os.path.exists(kp) else []
 
 # headline outcomes, each quoted from the opened primaryResults above
 HEAD={
@@ -186,5 +191,5 @@ w("")
 w("**Model scores are hypotheses only — not clinical proof of efficacy or safety.**")
 w("")
 w("This report is research output. It is not medical advice, not a diagnosis, and not a treatment recommendation. See DISCLAIMER.md in the Dr. Good repository.")
-open(B+'REPORT.md','w').write("\n".join(L)+"\n")
+open(B+'REPORT.md','w', encoding='utf-8').write("\n".join(L)+"\n")
 print("wrote", B+'REPORT.md', len(L), "lines; KERMT rows:", len(K))

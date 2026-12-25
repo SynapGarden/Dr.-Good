@@ -4,4 +4,6 @@
 __pycache__/
 *.pyc
 runs/*/raw/
+runs/*/stage_a/records/
+runs/*/stage_b/structures/
 .DS_Store
