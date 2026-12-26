@@ -1,4 +1,4 @@
-# Model card — Dr. Good KERMT multitask ADMET model (checkpoint v11)
+# Model card — Dr. Good KERMT multitask ADMET model (checkpoint v13)
 
 This is the molecular-property model used by **[Dr. Good](https://github.com/SynapGarden/Dr.-Good)**, a disease-agnostic clinical evidence pipeline. In that pipeline the trial evidence is the primary output and this model is the validation layer — it exists to show the apparatus behaves sensibly on chemistry we already understand, not to discover drugs. It is published on its own at [SynapG/dr-good-kermt-admet](https://huggingface.co/SynapG/dr-good-kermt-admet) in case the weights are useful to someone else.
 
@@ -30,44 +30,46 @@ Research triage only. It is meant to answer "does this molecule look roughly rea
 
 ## Performance
 
-**Headline validation MAE: 0.39627** at epoch 31. MAE is mean absolute error — the typical size of the miss, in each endpoint's own units. Lower is better.
+**Headline validation MAE: 0.39069** at epoch 45. MAE is mean absolute error — the typical size of the miss, in each endpoint's own units. Lower is better. This replaces the previous published checkpoint (v11, epoch 31, validation MAE 0.39627).
 
 Two things to understand about that headline number:
 
-1. It is a **plain unweighted average across the 25 endpoints**, not weighted by how many molecules each endpoint has. Weighted by molecule count instead, the error is **0.3419**, which looks better only because the one very large endpoint (kinetic solubility, 6,916 molecules) happens to be an easy one. The unweighted figure is the more honest summary.
+1. It is a **plain unweighted average across the 25 endpoints**, not weighted by how many molecules each endpoint has. Weighted by molecule count instead, the error is **0.3372**, which looks better only because the one very large endpoint (kinetic solubility, 6,916 molecules) happens to be an easy one. The unweighted figure is the more honest summary.
 2. It is computed over **11,104 finite molecule-endpoint pairs** — most molecules have measurements for only a few of the 25 properties, so the matrix is sparse.
 
-An independent prediction-only pass over the same validation split reproduced the aggregate as 0.39651 against the 0.39627 recorded during training. The 0.00024 difference is most likely GPU or featurisation nondeterminism; that has not been verified.
+An independent prediction-only pass over the same validation split reproduced the aggregate as 0.39094 against the 0.39069 recorded during training. The 0.00025 difference is most likely GPU or featurisation nondeterminism; that has not been verified. The per-endpoint table below is from that independent pass.
+
+On the held-out test split (23,213 molecules, 26,523 finite label pairs) the same weights score **0.47966** pair-weighted MAE and **0.45881** endpoint-weighted MAE. The previous published v11 weights scored 0.48670 and 0.46135 on that same test split.
 
 ### Per-endpoint validation error
 
 | endpoint | validation MAE | molecules scored | label mean | label std |
 |---|---|---|---|---|
-| `CL_microsome_human` | 0.319 | 453 | 4.41 | 0.60 |
-| `CL_microsome_mouse` | 0.405 | 58 | 4.62 | 0.72 |
-| `CL_microsome_rat` | 0.323 | 193 | 4.74 | 0.57 |
-| `CL_total_dog` | 0.349 | 20 | 0.82 | 0.55 |
-| `CL_total_human` | 0.509 | 51 | 0.54 | 0.89 |
-| `CL_total_monkey` | 0.478 | 10 | 1.11 | 0.51 |
+| `CL_microsome_human` | 0.309 | 453 | 4.41 | 0.60 |
+| `CL_microsome_mouse` | 0.388 | 58 | 4.62 | 0.72 |
+| `CL_microsome_rat` | 0.315 | 193 | 4.74 | 0.57 |
+| `CL_total_dog` | 0.341 | 20 | 0.82 | 0.55 |
+| `CL_total_human` | 0.504 | 51 | 0.54 | 0.89 |
+| `CL_total_monkey` | 0.479 | 10 | 1.11 | 0.51 |
 | `CL_total_rat` | 0.348 | 25 | 1.47 | 0.57 |
-| `CYP2C8_inhibition` | 0.530 | 34 | 3.94 | 0.60 |
-| `CYP2C9_inhibition` | 0.457 | 203 | 3.74 | 0.74 |
-| `CYP2D6_inhibition` | 0.515 | 227 | 3.65 | 0.82 |
-| `CYP3A4_inhibition` | 0.476 | 384 | 3.56 | 0.87 |
-| `Dog_fraction_unbound_plasma` | 0.286 | 10 | -0.80 | 0.75 |
-| `Human_fraction_unbound_plasma` | 0.322 | 225 | -1.03 | 0.69 |
-| `Monkey_fraction_unbound_plasma` | 0.338 | 3 | -0.66 | 0.57 |
-| `Rat_fraction_unbound_plasma` | 0.266 | 13 | -0.72 | 0.66 |
+| `CYP2C8_inhibition` | 0.524 | 34 | 3.94 | 0.60 |
+| `CYP2C9_inhibition` | 0.445 | 203 | 3.74 | 0.74 |
+| `CYP2D6_inhibition` | 0.503 | 227 | 3.65 | 0.82 |
+| `CYP3A4_inhibition` | 0.470 | 384 | 3.56 | 0.87 |
+| `Dog_fraction_unbound_plasma` | 0.276 | 10 | -0.80 | 0.75 |
+| `Human_fraction_unbound_plasma` | 0.315 | 225 | -1.03 | 0.69 |
+| `Monkey_fraction_unbound_plasma` | 0.329 | 3 | -0.66 | 0.57 |
+| `Rat_fraction_unbound_plasma` | 0.267 | 13 | -0.72 | 0.66 |
 | `Papp_Caco2` | 0.390 | 563 | 0.62 | 0.76 |
-| `Pgp_human` | 0.417 | 185 | 0.46 | 0.67 |
-| `hERG_binding` | 0.477 | 479 | 3.63 | 0.95 |
-| `LogD_pH_7.4` | 0.432 | 355 | 2.13 | 1.22 |
-| `kinetic_logSaq` | 0.282 | 6916 | -4.39 | 0.73 |
-| `thermo_logSaq` | 0.612 | 589 | -3.09 | 1.87 |
-| `VDss_dog` | 0.299 | 20 | -0.02 | 0.52 |
-| `VDss_human` | 0.351 | 53 | 0.02 | 0.69 |
-| `VDss_monkey` | 0.400 | 10 | 0.23 | 0.54 |
-| `VDss_rat` | 0.333 | 25 | 0.28 | 0.63 |
+| `Pgp_human` | 0.414 | 185 | 0.46 | 0.67 |
+| `hERG_binding` | 0.471 | 479 | 3.63 | 0.95 |
+| `LogD_pH_7.4` | 0.424 | 355 | 2.13 | 1.22 |
+| `kinetic_logSaq` | 0.279 | 6916 | -4.39 | 0.73 |
+| `thermo_logSaq` | 0.610 | 589 | -3.09 | 1.87 |
+| `VDss_dog` | 0.309 | 20 | -0.02 | 0.52 |
+| `VDss_human` | 0.340 | 53 | 0.02 | 0.69 |
+| `VDss_monkey` | 0.398 | 10 | 0.23 | 0.54 |
+| `VDss_rat` | 0.325 | 25 | 0.28 | 0.63 |
 
 Total: 11104 finite molecule-endpoint pairs across 25 endpoints.
 
@@ -75,10 +77,10 @@ Total: 11104 finite molecule-endpoint pairs across 25 endpoints.
 
 The column that matters is not the MAE on its own — it is the MAE compared against **what you would get by ignoring the molecule entirely and always answering with the dataset average.** That lazy guess is the bar any model has to clear.
 
-- **Clears the bar comfortably:** kinetic solubility (0.282 against a 0.613 lazy guess, over 6,916 molecules — by far the best-supported endpoint here), thermodynamic solubility, LogD, hERG binding, CYP3A4 and CYP2D6 inhibition, and the microsomal clearance endpoints.
+- **Clears the bar comfortably:** kinetic solubility (0.279 against a 0.613 lazy guess, over 6,916 molecules — by far the best-supported endpoint here), thermodynamic solubility, LogD, hERG binding, CYP3A4 and CYP2D6 inhibition, and the microsomal clearance endpoints.
 - **Fails the bar — do not use these two:**
-  - **`CYP2C8_inhibition`** — MAE 0.530 against a 0.459 lazy guess.
-  - **`CL_total_monkey`** — MAE 0.478 against a 0.368 lazy guess.
+  - **`CYP2C8_inhibition`** — MAE 0.524 against a 0.459 lazy guess.
+  - **`CL_total_monkey`** — MAE 0.479 against a 0.368 lazy guess.
   
   On these the model has learned nothing useful and performs worse than a constant. They are reported for completeness and should be ignored.
 - **Statistically too thin to judge:** `Monkey_fraction_unbound_plasma` rests on **three** molecules. `Dog_fraction_unbound_plasma`, `CL_total_dog`, `CL_total_monkey`, `VDss_dog`, `VDss_monkey`, `Rat_fraction_unbound_plasma`, `CL_total_rat` and `VDss_rat` each rest on 10 to 25. Treat their MAEs as indicative at best.
@@ -95,13 +97,13 @@ Per-endpoint units are documented in [docs/ADMET_LEGEND.md](docs/ADMET_LEGEND.md
 
 ## Files
 
-- `model.pt` — v11 checkpoint, epoch 31. SHA-256 `98C57DAA10BCF39C79017FAEF1C74AB362B724A0FCE1E0FE449130862AAE76B9`, 203,288,014 bytes.
+- `model.pt` — v13 checkpoint, epoch 45. SHA-256 `CE55E4CA11046919D118AF7C95C91652BFC15218BEDCA49F574FC2F6CC105F9D`, 203,288,014 bytes.
 - Weights: [huggingface.co/SynapG/dr-good-kermt-admet](https://huggingface.co/SynapG/dr-good-kermt-admet)
 - Code and pipeline: [github.com/SynapGarden/Dr.-Good](https://github.com/SynapGarden/Dr.-Good)
 
 ## How it was trained
 
-Continued fine-tuning from the preceding checkpoint at a learning rate of 1e-6, on a single local NVIDIA GPU. Validation error improved at every checkpoint along the way: 0.4063, then 0.40513, then 0.39683, then 0.39627. Training ended because the session was stopped, not because the model had converged.
+Continued fine-tuning from the preceding local checkpoints at a learning rate of 1e-6, on a single local NVIDIA GPU. Validation error along the published lineage: 0.4063, then 0.40513, then 0.39683, then 0.39627 (v11, previously published), then 0.39403 (v12, local), then 0.39069 (this checkpoint). Training ended because the session was stopped, not because the model had converged.
 
 Inference settings must match training: features `rdkit_2d_normalized_cuik_molmaker`, with `--use_cuikmolmaker_featurization` and `--no_features_scaling`.
 
@@ -110,13 +112,13 @@ Inference settings must match training: features `rdkit_2d_normalized_cuik_molma
 
 This checkpoint is **undertrained, and we are saying so plainly.** It was fine-tuned over roughly a day or two on a single consumer GPU (an NVIDIA RTX 4070 Ti Super), in short local sessions rather than on a cluster. It was still improving when we stopped it — every checkpoint beat the one before it. We ran out of time and hardware, not out of headroom.
 
-**If you have real compute, this is the obvious place to improve.** A longer run with a better learning-rate schedule, more epochs, and proper hyperparameter search would very likely beat 0.39627, and would especially help the endpoints that currently fail to beat the dataset mean. Treat these weights as a working baseline and a demonstration that the pipeline runs end to end, not as a well-trained model.
+**If you have real compute, this is the obvious place to improve.** A longer run with a better learning-rate schedule, more epochs, and proper hyperparameter search would very likely beat 0.39069, and would especially help the endpoints that currently fail to beat the dataset mean. Treat these weights as a working baseline and a demonstration that the pipeline runs end to end, not as a well-trained model.
 
 ## License
 
 The weights are released for **non-commercial research use.** That is not an OSI open-source license, because it restricts commercial use.
 
-The published checkpoint remains **v11, epoch 31, validation MAE 0.39627**. A later local training run is not the published artifact.
+The published checkpoint is **v13, epoch 45, validation MAE 0.39069**.
 
 Upstream provider terms, including KERMT's Apache 2.0 and MIT notices and the Figshare dataset licenses in [LICENSES.md](LICENSES.md), apply alongside [POLICY.md](POLICY.md).
 

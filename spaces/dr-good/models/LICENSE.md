@@ -38,4 +38,4 @@ Because a substantial part of the training data is **CC-BY-NC**, commercial use 
 
 Academic, nonprofit and individual research use is exactly what this is intended to allow. If you want to use the weights commercially, do your own diligence on the upstream terms first.
 
-The published checkpoint is v11, epoch 31, `model.pt`, 203,288,014 bytes.
+The published checkpoint is v13, epoch 45, `model.pt`, 203,288,014 bytes. SHA-256 `CE55E4CA11046919D118AF7C95C91652BFC15218BEDCA49F574FC2F6CC105F9D`.
