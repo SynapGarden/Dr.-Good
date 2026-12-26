@@ -33,9 +33,43 @@ if str(ROOT) not in sys.path:
 
 API = "https://clinicaltrials.gov/api/v2/studies"
 QUERY_FIELDS = ["cond", "term", "intr", "outc", "titles", "locn", "id", "spons", "patient"]
+NCT_FIELDS = "NCTId"
+LISTING_FIELDS = (
+    "NCTId,BriefTitle,OverallStatus,Phase,StudyType,DesignInfo,"
+    "InterventionName,InterventionType,Condition,EnrollmentCount,"
+    "StartDate,CompletionDate,HasResults,LeadSponsorName"
+)
 
 
-def fetch(terms, field="cond", status=None, agg=None, page_size=1000, session=None):
+def count_total(term, field="cond", session=None):
+    """Return ClinicalTrials.gov totalCount for one condition query."""
+    s = session or requests.Session()
+    s.headers.setdefault("User-Agent", "DrGoodHarness/0.2 (research; https://github.com/SynapGarden/Dr.-Good)")
+    params = {f"query.{field}": term, "pageSize": 1, "countTotal": "true", "fields": NCT_FIELDS}
+    last_error = None
+    response = None
+    for attempt in range(3):
+        try:
+            response = s.get(API, params=params, timeout=45)
+            if response.status_code in {429, 500, 502, 503, 504} and attempt < 2:
+                time.sleep(min(2 ** attempt, 8))
+                continue
+            response.raise_for_status()
+            last_error = None
+            break
+        except requests.RequestException as exc:
+            last_error = exc
+            if attempt == 2:
+                raise
+            time.sleep(min(2 ** attempt, 8))
+    if last_error:
+        raise last_error
+    if response is None:
+        raise RuntimeError(f"ClinicalTrials.gov request failed for {term}")
+    return int(response.json().get("totalCount") or 0)
+
+
+def fetch(terms, field="cond", status=None, agg=None, page_size=1000, session=None, fields=None, progress=None, *, timeout=45, max_pages=None):
     """Return {nctId: study} for every term, de-duplicated by NCT ID."""
     s = session or requests.Session()
     s.headers.setdefault("User-Agent", "DrGoodHarness/0.2 (research; https://github.com/SynapGarden/Dr.-Good)")
@@ -50,38 +84,48 @@ def fetch(terms, field="cond", status=None, agg=None, page_size=1000, session=No
                 params["filter.overallStatus"] = "|".join(status)
             if agg:
                 params["aggFilters"] = agg
+            if fields:
+                params["fields"] = fields
             last_error = None
             r = None
-            for attempt in range(5):
+            for attempt in range(3):
                 try:
-                    r = s.get(API, params=params, timeout=90)
-                    if r.status_code in {429, 500, 502, 503, 504} and attempt < 4:
-                        time.sleep(min(2 ** attempt, 16))
+                    r = s.get(API, params=params, timeout=timeout)
+                    if r.status_code in {429, 500, 502, 503, 504} and attempt < 2:
+                        time.sleep(min(2 ** attempt, 8))
                         continue
                     r.raise_for_status()
                     last_error = None
                     break
                 except requests.RequestException as exc:
                     last_error = exc
-                    if attempt == 4:
+                    if attempt == 2:
                         raise
-                    time.sleep(min(2 ** attempt, 16))
+                    time.sleep(min(2 ** attempt, 8))
             if last_error:
                 raise last_error
             if r is None:
                 raise RuntimeError(f"ClinicalTrials.gov request failed for {term}")
             j = r.json()
-            for st in j.get("studies", []):
+            page = j.get("studies") if isinstance(j, dict) else None
+            if not isinstance(page, list):
+                raise ValueError("ClinicalTrials.gov returned an unexpected study list.")
+            for st in page:
                 nct = st["protocolSection"]["identificationModule"]["nctId"]
                 studies[nct] = st
             pages += 1
+            if progress:
+                progress(
+                    f"ClinicalTrials.gov: {term!r} page {pages}, "
+                    f"{len(studies)} unique studies so far"
+                )
             token = j.get("nextPageToken")
-            if not token:
+            if not token or (max_pages is not None and pages >= max_pages):
                 break
             time.sleep(0.2)
         provenance.append({
             "term": term, "query_field": f"query.{field}", "pages": pages,
-            "new_unique_studies": len(studies) - n_before,
+            "new_unique_studies": len(studies) - n_before, "more_pages": bool(token),
         })
     return studies, provenance
 

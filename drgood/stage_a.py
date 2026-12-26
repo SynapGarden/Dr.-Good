@@ -18,10 +18,12 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import fetch_trials
+from drgood.display import study_card
 from drgood.http import get_json, session
 from drgood.io_util import write_csv, write_json, write_text
 
@@ -170,21 +172,48 @@ def run(
     field: str = "cond",
     slug: str,
     max_deep_reads: int | None = None,
+    agg: str | None = None,
+    listing_fields: str | None = None,
+    count_all_unique: bool = False,
+    progress: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     retrieved = datetime.datetime.now(datetime.timezone.utc)
-    studies, provenance = fetch_trials.fetch(terms, field)
+    unique_studies = None
+    if count_all_unique:
+        if progress:
+            progress("Counting unique ClinicalTrials.gov studies")
+        counted, _ = fetch_trials.fetch(
+            terms,
+            field,
+            fields=fetch_trials.NCT_FIELDS,
+            progress=progress,
+        )
+        unique_studies = len(counted)
+        if progress:
+            progress(f"Found {unique_studies} unique studies. Fetching studies with posted results")
+    studies, provenance = fetch_trials.fetch(
+        terms,
+        field,
+        agg=agg,
+        fields=listing_fields,
+        progress=progress,
+    )
     rows = [fetch_trials.flatten(nct, study) for nct, study in sorted(studies.items())]
     csv_path = run_dir / f"trials_{slug}_{retrieved:%Y-%m-%d}.csv"
     write_csv(csv_path, rows, fieldnames=list(rows[0].keys()) if rows else ["nct"])
 
     with_results = [row for row in rows if _has_results(row.get("hasResults"))]
     selected = with_results[:max_deep_reads] if max_deep_reads is not None else with_results
+    if unique_studies is None:
+        unique_studies = len(rows)
 
     sess = session()
     detailed = []
     raw_dir = run_dir / "stage_a" / "records"
     raw_dir.mkdir(parents=True, exist_ok=True)
-    for row in selected:
+    for index, row in enumerate(selected, start=1):
+        if progress:
+            progress(f"Deep-reading {row['nct']} ({index} of {len(selected)})")
         record = get_json(sess, STUDY_URL.format(nct=row["nct"]))
         write_json(raw_dir / f"{row['nct']}.json", record)
         detailed.append(summarize_study(record))
@@ -196,22 +225,11 @@ def run(
         "This summary is research output from public registry records. It is not medical advice.",
         f"Retrieved {retrieved.isoformat()} from ClinicalTrials.gov API v2.",
         f"Search terms: {', '.join(terms)}.",
-        f"Unique studies found: {len(rows)}. Studies with posted results: {len(with_results)}.",
+        f"Unique studies found: {unique_studies}. Studies with posted results: {len(with_results)}.",
         "",
     ]
     for item in detailed:
-        lines.extend(
-            [
-                f"## {item['nct']} — {item['briefTitle']}",
-                f"- Status: {item['status']}; phase: {', '.join(item['phase']) or 'not stated'}; enrollment: {item['enrollment'].get('count', 'not stated')}",
-                f"- Design: {item['designSummary']}",
-                f"- Interventions: {', '.join(item['interventionNames']) or 'none listed'}",
-                f"- Primary outcome: {item['headline']}",
-                f"- Adverse events: {item['adverseEvents']['summary']}",
-                f"- Record: {item['url']}",
-                "",
-            ]
-        )
+        lines.extend([study_card(item, detail=True), ""])
     write_text(run_dir / "stage_a" / "summary.md", "\n".join(lines))
 
     manifest = {
@@ -220,9 +238,10 @@ def run(
         "query_field": f"query.{field}",
         "api_base": fetch_trials.API,
         "retrieved_utc": retrieved.isoformat(),
-        "unique_studies": len(rows),
+        "unique_studies": unique_studies,
         "studies_with_posted_results": len(with_results),
         "studies_deep_read": len(detailed),
+        "agg_filters": agg,
         "per_term": provenance,
         "csv": csv_path.name,
         "csv_sha256": hashlib.sha256(csv_path.read_bytes()).hexdigest(),
@@ -234,7 +253,7 @@ def run(
         {
             "stage": "A",
             "ran": True,
-            "unique_studies": len(rows),
+            "unique_studies": unique_studies,
             "studies_with_posted_results": len(with_results),
             "studies_deep_read": len(detailed),
         },

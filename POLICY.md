@@ -4,6 +4,12 @@ This is the operating policy for Dr. Good. It is not decoration — it is the st
 
 Dr. Good is research software. It is not medical advice, not a diagnosis, and not a treatment recommendation. See [DISCLAIMER.md](DISCLAIMER.md).
 
+## Public trial prep
+
+- Trial prep retrieves public listings from ClinicalTrials.gov for a condition selected from the public catalog, with recruiting trials listed first and an optional recruiting-only filter. It shows registry claims and their dates, not a determination that a visitor qualifies or that a site has an open slot. If recruiting trials are listed, the Space can prepare a care-team note from the public trial records the visitor selects. The note does not decide eligibility.
+- Keep personal health information off the Space. There are no patient forms, medical uploads, or unrestricted clinical searches. The condition field filters suggestions in the browser; the server accepts only catalog terms. Bring personal answers to your care team outside this Space.
+- Preclinical tools are opt-in and separate. Clinical screening and decisions are outside the scope of the public release.
+
 ## Purpose
 
 Work only on research intended to **heal people and reduce suffering.**
@@ -43,6 +49,9 @@ Prefer work that widens access: unmet needs, neglected diseases, and rare diseas
 - Never invent a number, a structure, a citation, or a claim. Every figure must come from a record that was actually opened — cite the trial, the label, or the structure. If something is not in the record, say so and leave the gap.
 - Never overstate what a model shows. **A score is a hypothesis, not clinical proof.**
 - Report a failure as a failure. A stage that did not run did not run; nothing is substituted to fill the space.
+- When molecule scoring is refused, say why. Stage C scores small molecules given as SMILES, using NVIDIA MolMIM, DiffDock, and Boltz-2. KERMT then runs on this Space for those small-molecule SMILES. Vaccines, antibodies, and other large molecules stay outside that path. Stage C also stays off unless a looked-up drug has a small-molecule structure, a named protein target, and an experimental structure, and a visitor NVIDIA key is present. A provider safety or policy refusal is a hard stop: explain it, do not retry it, and do not invent scores.
+- A visitor NVIDIA key is used only for that scoring step. It is not stored as a Space secret, not written into reports, and not kept after scoring, reload, cancel, or leaving the page.
+- The public research workflow accepts only a predefined specific condition, validated before a lookup or run starts.
 - If a result cannot be verified, mark it unverified and say what verification would require.
 
 ## Why this is written down

@@ -38,8 +38,8 @@ def request(
     method: str,
     url: str,
     *,
-    retries: int = 4,
-    timeout: int = 90,
+    retries: int = 2,
+    timeout: int = 45,
     **kwargs: Any,
 ) -> requests.Response:
     last_error: Exception | None = None

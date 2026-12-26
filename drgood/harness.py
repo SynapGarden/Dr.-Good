@@ -21,7 +21,7 @@ import datetime
 import sys
 from pathlib import Path
 
-from drgood.envutil import load_env, repo_root
+from drgood.envutil import load_env, nvidia_api_key, repo_root
 from drgood.guardrails import GuardrailBlocked, preflight
 from drgood.io_util import read_json, slugify
 from drgood import stage_a, stage_b, stage_c, stage_d, stage_e
@@ -101,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
         status = stage_b.run(run_dir, max_drugs=args.max_drugs)
         print(f"Stage B: {status['drugs_considered']} drugs, {status['eligible_for_stage_c']} eligible for Stage C")
     if "C" in args.stages:
-        status = stage_c.run(run_dir)
+        status = stage_c.run(run_dir, api_key=nvidia_api_key())
         print(f"Stage C: {'ran' if status.get('ran') else 'skipped'} — {status.get('reason') or status.get('note') or ''}")
     if "D" in args.stages:
         status = stage_d.run(run_dir)

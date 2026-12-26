@@ -12,6 +12,10 @@ The **trial curation is the primary output.** The molecular modelling is a valid
 
 Read [DISCLAIMER.md](DISCLAIMER.md) before using any output. Dr. Good is research software. It is not medical advice, not a diagnosis, and not a treatment recommendation. Every model score is a hypothesis.
 
+## Public Space
+
+The public Hugging Face Space is [SynapG/dr-good](https://huggingface.co/spaces/SynapG/dr-good), also available at [synapg-dr-good.hf.space](https://synapg-dr-good.hf.space). Search a catalog condition, review ClinicalTrials.gov listings with recruiting studies first, and prepare a care-team note from the public trial records you select. The Space source is in [`spaces/dr-good`](spaces/dr-good). It does not diagnose conditions, recommend treatment, or decide trial eligibility.
+
 ## What this is not
 
 - It does **not** prove that any treatment works. Every model score is a hypothesis.

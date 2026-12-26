@@ -17,10 +17,12 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from drgood.display import target_card
 from drgood.http import get_json, request, session
 from drgood.io_util import read_json, write_json, write_text
 
@@ -34,7 +36,48 @@ RCSB_POLYMER = "https://data.rcsb.org/rest/v1/core/polymer_entity/{pdb}/{entity}
 DOCKABLE_TARGET_TYPES = {"SINGLE PROTEIN", "PROTEIN COMPLEX", "PROTEIN COMPLEX GROUP"}
 RCSB_PDB = "https://files.rcsb.org/download/{pdb}.pdb"
 
-SKIP_TYPES = {"BEHAVIORAL", "DEVICE", "PROCEDURE", "RADIATION", "DIETARY_SUPPLEMENT", "COMBINATION_PRODUCT", "DIAGNOSTIC_TEST"}
+SKIP_TYPES = {
+    "BEHAVIORAL",
+    "DEVICE",
+    "PROCEDURE",
+    "RADIATION",
+    "DIETARY_SUPPLEMENT",
+    "COMBINATION_PRODUCT",
+    "DIAGNOSTIC_TEST",
+    "GENETIC",
+    "OTHER",
+}
+SKIP_NAME_MARKERS = (
+    "analysis",
+    "technique",
+    "pharmacological study",
+    "questionnaire",
+    "imaging",
+    " cells",
+)
+LARGE_CHEMBL_TYPES = {
+    "antibody",
+    "protein",
+    "oligonucleotide",
+    "oligosaccharide",
+    "enzyme",
+    "cell",
+    "gene",
+    "vaccine",
+    "vaccine component",
+}
+CHEMBL_TYPE_TRUST_SCORE = 60
+VACCINE_NAME_MARKERS = (
+    "vaccine",
+    "vaccination",
+    "toxoid",
+)
+LARGE_NAME_MARKERS = (
+    "antibody",
+    "monoclonal",
+    "immunoglobulin",
+    "antiserum",
+)
 DOSAGE_WORDS = {
     "injection",
     "injections",
@@ -411,50 +454,162 @@ def fetch_structure(sess, pdb_id: str, dest_dir: Path, uniprot: str | None = Non
     }
 
 
-def collect_intervention_names(studies: list[dict[str, Any]]) -> list[str]:
-    names = []
-    seen = set()
+def _is_non_drug_name(name: str) -> bool:
+    lowered = name.lower()
+    return any(marker in lowered for marker in SKIP_NAME_MARKERS)
+
+
+def _name_has_marker(name: str, markers: tuple[str, ...]) -> bool:
+    lowered = name.lower()
+    return any(marker in lowered for marker in markers)
+
+
+def _looks_like_mab(name: str) -> bool:
+    tokens = re.findall(r"[A-Za-z0-9]+", name.lower())
+    return any(token.endswith("mab") and len(token) >= 5 for token in tokens)
+
+
+def _trusted_chembl_type(chembl_type: str | None, chembl_match_score: int | None) -> str:
+    if chembl_match_score is not None and chembl_match_score < CHEMBL_TYPE_TRUST_SCORE:
+        return ""
+    return (chembl_type or "").strip()
+
+
+def classify_stage_c_scope(
+    name: str,
+    intervention_types: list[str] | None = None,
+    chembl_type: str | None = None,
+    chembl_match_score: int | None = None,
+) -> dict[str, Any]:
+    """Decide whether an intervention is outside the small-molecule Stage C path."""
+    reasons: list[str] = []
+    types = {(item or "").upper() for item in (intervention_types or []) if item}
+    chembl = _trusted_chembl_type(chembl_type, chembl_match_score)
+    chembl_l = chembl.lower()
+    if _name_has_marker(name, VACCINE_NAME_MARKERS):
+        reasons.append("The name identifies a vaccine")
+    if _name_has_marker(name, LARGE_NAME_MARKERS) or _looks_like_mab(name):
+        reasons.append("The name identifies an antibody or immunoglobulin")
+    if chembl_l in LARGE_CHEMBL_TYPES:
+        reasons.append(f"ChEMBL classifies this as {chembl}")
+    if "BIOLOGICAL" in types and chembl_l != "small molecule":
+        reasons.append("ClinicalTrials.gov lists this as a biologic")
+    return {"out_of_scope": bool(reasons), "reasons": reasons}
+
+
+def stage_c_scope_note(
+    name: str,
+    intervention_types: list[str] | None = None,
+    chembl_type: str | None = None,
+    has_smiles: bool = False,
+    chembl_match_score: int | None = None,
+) -> str | None:
+    trusted_type = _trusted_chembl_type(chembl_type, chembl_match_score)
+    scope = classify_stage_c_scope(name, intervention_types, chembl_type, chembl_match_score)
+    if scope["out_of_scope"]:
+        note = (
+            f"{'; '.join(scope['reasons'])}. "
+            "Stage C scores small molecules given as SMILES "
+            "(NVIDIA MolMIM, DiffDock, Boltz-2, and KERMT), so this intervention was not scored"
+        )
+        if not has_smiles:
+            note += ". PubChem had no small-molecule SMILES"
+        return note
+    if has_smiles:
+        return None
+    if trusted_type.lower() == "small molecule":
+        return (
+            "ChEMBL classifies this as a small molecule, but PubChem had no SMILES. "
+            "Stage C needs a SMILES string, so scoring stayed off"
+        )
+    return (
+        "No small-molecule SMILES was found in PubChem. "
+        "Stage C models take a SMILES string, so this intervention was not scored"
+    )
+
+
+def collect_interventions(studies: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    index: dict[str, dict[str, Any]] = {}
     for study in studies:
         for item in study.get("interventions") or []:
-            if (item.get("type") or "").upper() in SKIP_TYPES:
+            itype = (item.get("type") or "").upper()
+            if itype in SKIP_TYPES:
                 continue
             name = (item.get("name") or "").strip()
+            if not name or _is_non_drug_name(name):
+                continue
             key = name.lower()
-            if name and key not in seen:
-                seen.add(key)
-                names.append(name)
-    return names
+            if key not in index:
+                index[key] = {"name": name, "types": []}
+                items.append(index[key])
+            if itype and itype not in index[key]["types"]:
+                index[key]["types"].append(itype)
+    return items
 
 
-def run(run_dir: Path, max_drugs: int | None = None) -> dict[str, Any]:
+def collect_intervention_names(studies: list[dict[str, Any]]) -> list[str]:
+    return [item["name"] for item in collect_interventions(studies)]
+
+
+def run(
+    run_dir: Path,
+    max_drugs: int | None = None,
+    progress: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
     studies = read_json(run_dir / "stage_a" / "studies_with_results.json")
-    names = collect_intervention_names(studies)
+    interventions = collect_interventions(studies)
     if max_drugs is not None:
-        names = names[:max_drugs]
+        interventions = interventions[:max_drugs]
     sess = session()
     rows = []
     structures_dir = run_dir / "stage_b" / "structures"
-    for name in names:
-        pubchem = lookup_pubchem(sess, name)
-        chembl = lookup_chembl(sess, name)
+    pubchem_cache: dict[str, dict[str, Any] | None] = {}
+    chembl_cache: dict[str, dict[str, Any] | None] = {}
+    rcsb_cache: dict[tuple[Any, ...], tuple[str | None, str | None]] = {}
+    for index, intervention in enumerate(interventions, start=1):
+        name = intervention["name"]
+        intervention_types = list(intervention.get("types") or [])
+        if progress:
+            progress(f"Stage B: looking up {name} ({index} of {len(interventions)})")
+        cache_key = name.lower()
+        if cache_key not in pubchem_cache:
+            pubchem_cache[cache_key] = lookup_pubchem(sess, name)
+        if cache_key not in chembl_cache:
+            chembl_cache[cache_key] = lookup_chembl(sess, name)
+        pubchem = pubchem_cache[cache_key]
+        chembl = chembl_cache[cache_key]
+        chembl_type = (chembl or {}).get("molecule_type")
+        chembl_match_score = (chembl or {}).get("match_score")
+        has_smiles = bool((pubchem or {}).get("smiles"))
+        scope = classify_stage_c_scope(name, intervention_types, chembl_type, chembl_match_score)
         row: dict[str, Any] = {
             "drug": name,
             "lookup_name": (pubchem or {}).get("query") or name,
+            "intervention_types": intervention_types,
             "pubchem_cid": (pubchem or {}).get("cid"),
             "smiles": (pubchem or {}).get("smiles"),
             "chembl_id": (chembl or {}).get("chembl_id"),
             "chembl_name": (chembl or {}).get("pref_name"),
-            "molecule_type": (chembl or {}).get("molecule_type"),
+            "molecule_type": chembl_type,
             "target": (chembl or {}).get("target_name") or (chembl or {}).get("mechanism"),
             "target_type": (chembl or {}).get("target_type"),
             "target_source": "ChEMBL" if chembl and (chembl.get("target_name") or chembl.get("mechanism")) else None,
             "uniprot": (chembl or {}).get("uniprot"),
             "pdb": None,
+            "out_of_scope": scope["out_of_scope"],
             "eligible_for_stage_c": False,
             "note": "",
         }
-        if not pubchem:
-            row["note"] = "no PubChem small-molecule structure found"
+        scope_note = stage_c_scope_note(
+            name,
+            intervention_types,
+            chembl_type,
+            has_smiles,
+            chembl_match_score,
+        )
+        if scope["out_of_scope"] or not pubchem:
+            row["note"] = scope_note or "No small-molecule SMILES was found in PubChem"
             rows.append(row)
             continue
         if not chembl or not (chembl.get("target_name") or chembl.get("mechanism")):
@@ -473,12 +628,19 @@ def run(run_dir: Path, max_drugs: int | None = None) -> dict[str, Any]:
         for candidate in [name, (chembl or {}).get("pref_name"), (pubchem or {}).get("query")]:
             if candidate and candidate not in drug_names:
                 drug_names.append(candidate)
-        pdb_id, matched_uniprot = search_rcsb_for_target(
-            sess,
-            chembl.get("uniprots") or [],
-            drug_names,
+        rcsb_key = (
+            tuple(chembl.get("uniprots") or []),
+            tuple(drug_names),
             chembl.get("target_name"),
         )
+        if rcsb_key not in rcsb_cache:
+            rcsb_cache[rcsb_key] = search_rcsb_for_target(
+                sess,
+                chembl.get("uniprots") or [],
+                drug_names,
+                chembl.get("target_name"),
+            )
+        pdb_id, matched_uniprot = rcsb_cache[rcsb_key]
         if matched_uniprot:
             row["uniprot"] = matched_uniprot
         if pdb_id:
@@ -495,7 +657,9 @@ def run(run_dir: Path, max_drugs: int | None = None) -> dict[str, Any]:
             )
         else:
             row["note"] = "no experimental RCSB structure found for the named protein target"
-        row["eligible_for_stage_c"] = bool(row.get("smiles") and row.get("pdb") and row.get("sequence"))
+        row["eligible_for_stage_c"] = bool(
+            not row.get("out_of_scope") and row.get("smiles") and row.get("pdb") and row.get("sequence")
+        )
         if row["eligible_for_stage_c"] and not row["note"]:
             row["note"] = "small molecule with a named protein target and an experimental structure"
         rows.append(row)
@@ -506,13 +670,11 @@ def run(run_dir: Path, max_drugs: int | None = None) -> dict[str, Any]:
         "",
         "Target names come from ChEMBL mechanism records when those records exist. Structures come from the RCSB Protein Data Bank. This is research output, not clinical proof.",
         "",
-        "| Drug | Target | Source | PDB | Eligible for Stage C | Note |",
-        "|---|---|---|---|---|---|",
     ]
+    if not rows:
+        lines.append("No drug names were kept for lookup.")
     for row in rows:
-        lines.append(
-            f"| {row['drug']} | {row.get('target') or 'not named'} | {row.get('target_source') or 'none'} | {row.get('pdb') or 'none'} | {row['eligible_for_stage_c']} | {row.get('note') or ''} |"
-        )
+        lines.extend([target_card(row), ""])
     write_text(run_dir / "stage_b" / "summary.md", "\n".join(lines) + "\n")
     status = {
         "stage": "B",

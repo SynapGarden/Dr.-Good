@@ -1,0 +1,13 @@
+--extra-index-url https://pypi.nvidia.com/rdkit-latest/
+requests>=2.31
+reportlab>=4.0
+pandas
+rdkit
+cuik-molmaker
+descriptastorus
+scikit-learn
+scipy
+tqdm
+setuptools<81
+six
+python-dateutil
