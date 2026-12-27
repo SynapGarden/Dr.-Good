@@ -1,4 +1,4 @@
-# Licensing
+﻿# Licensing
 
 Three different things in this project carry three different licenses. This page says what applies where, and is honest about what is unresolved.
 
@@ -38,4 +38,4 @@ Because a substantial part of the training data is **CC-BY-NC**, commercial use 
 
 Academic, nonprofit and individual research use is exactly what this is intended to allow. If you want to use the weights commercially, do your own diligence on the upstream terms first.
 
-The published checkpoint is v15, epoch 61, `model.pt`, 203,288,014 bytes. SHA-256 `6E912E38DDF297EE8552FF9757398CDC052279775B725FAF3DF212823B264E6C`.
+The published checkpoint is v16, epoch 71, `model.pt`, 203,288,014 bytes. SHA-256 `F316D10ED76C1E802A3D6B74DB32F491A7CCF646358C27EF99C0B952227F4FC7`.
