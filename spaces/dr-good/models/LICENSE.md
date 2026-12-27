@@ -1,4 +1,4 @@
-﻿# Licensing
+# Licensing
 
 Three different things in this project carry three different licenses. This page says what applies where, and is honest about what is unresolved.
 
