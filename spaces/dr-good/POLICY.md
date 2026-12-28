@@ -6,8 +6,8 @@ Dr. Good is research software. It is not medical advice, not a diagnosis, and no
 
 ## Public trial prep
 
-- Trial prep retrieves public listings from ClinicalTrials.gov for a condition selected from the public catalog, with recruiting trials listed first and an optional recruiting-only filter. It shows registry claims and their dates, not a determination that a visitor qualifies or that a site has an open slot. If recruiting trials are listed, the Space can prepare a care-team note from the public trial records the visitor selects. The note does not decide eligibility.
-- Keep personal health information off the Space. There are no patient forms, medical uploads, or unrestricted clinical searches. The condition field filters suggestions in the browser; the server accepts only catalog terms. Bring personal answers to your care team outside this Space.
+- Trial prep retrieves public listings from ClinicalTrials.gov for a condition selected from the public catalog, with recruiting trials listed first and an optional recruiting-only filter. An optional US ZIP filter keeps trials with a site near that ZIP. It shows registry claims and their dates, not a determination that a visitor qualifies or that a site has an open slot. If recruiting trials are listed, the Space can prepare a care-team note from the public trial records the visitor selects. The note does not decide eligibility and does not include the ZIP.
+- Keep personal health information off the Space. There are no patient forms, medical uploads, or unrestricted clinical searches. The condition field filters suggestions in the browser; the server accepts only catalog terms. A ZIP is used only for that listing search and is not written into the care-team note. Bring personal answers to your care team outside this Space.
 - Preclinical tools are opt-in and separate. Clinical screening and decisions are outside the scope of the public release.
 
 ## Purpose

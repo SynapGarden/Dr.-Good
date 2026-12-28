@@ -13,6 +13,7 @@ import requests
 
 from fetch_trials import API
 from drgood.conditions import CONDITION_LABELS, CONDITION_NAMES
+from drgood.zip_geo import ZipArea, as_zip_area, site_miles
 
 RECRUITING = "RECRUITING"
 PAGE_SIZE = 20
@@ -60,6 +61,7 @@ CONDITION_INTRO = (
 )
 TRIALS_INTRO = (
     "Recruiting trials are listed first. **Show Open Trials** keeps only studies that ClinicalTrials.gov says are looking for participants. "
+    "Enter a US ZIP code to keep trials with a site nearby. "
     "A trial may be open at some locations and closed at others. Open a trial’s link to see who can join, "
     "where it’s running, and any contact details the study has posted. "
     "Check recruiting trials below the list to include them in a note for your care team."
@@ -165,12 +167,28 @@ def _text(value: object, fallback: str = "Not listed") -> str:
     return escape(str(value)) if value else fallback
 
 
-def _site_label(site: dict) -> str:
+def _site_label(site: dict, miles: float | None = None) -> str:
     location = ", ".join(str(site[key]) for key in ("city", "state", "country") if site.get(key))
-    return " — ".join(filter(None, (str(site.get("facility") or ""), location))) or "Location name not listed"
+    label = " — ".join(filter(None, (str(site.get("facility") or ""), location))) or "Location name not listed"
+    if miles is None:
+        return label
+    shown = "<1" if miles < 1 else str(int(round(miles)))
+    return f"{label} ({shown} mi)"
 
 
-def _study_row(nct_id: str, protocol: dict) -> str:
+def _nearby_sites(locations: list, area: ZipArea) -> list[tuple[dict, float]]:
+    nearby = []
+    for site in locations:
+        if not isinstance(site, dict):
+            continue
+        distance = site_miles(site, area)
+        if distance is not None and distance <= area.miles:
+            nearby.append((site, distance))
+    nearby.sort(key=lambda item: item[1])
+    return nearby
+
+
+def _study_row(nct_id: str, protocol: dict, geo: ZipArea | None = None) -> str:
     identification = protocol["identificationModule"]
     status = protocol["statusModule"]
     status_code = str(status.get("overallStatus") or "NOT_LISTED")
@@ -178,7 +196,27 @@ def _study_row(nct_id: str, protocol: dict) -> str:
     locations = (protocol.get("contactsLocationsModule") or {}).get("locations") or []
     recruiting_sites = [site for site in locations if site.get("status") == RECRUITING]
     unknown_sites = sum(not site.get("status") or site["status"] == "UNKNOWN" for site in locations)
-    if recruiting_sites:
+    if geo:
+        nearby = _nearby_sites(locations, geo)
+        recruiting_nearby = [(site, miles) for site, miles in nearby if site.get("status") == RECRUITING]
+        if recruiting_nearby:
+            sites = "<ul>" + "".join(
+                f"<li>{escape(_site_label(site, miles))}</li>" for site, miles in recruiting_nearby
+            ) + "</ul>"
+        elif nearby:
+            sites = (
+                "<p>A nearby location is listed, but the registry does not mark it as recruiting. "
+                "Check the study page for details and contact information.</p>"
+            )
+        elif recruiting_sites:
+            sites = "<ul>" + "".join(f"<li>{escape(_site_label(site))}</li>" for site in recruiting_sites) + "</ul>"
+        elif locations and unknown_sites == len(locations):
+            sites = "<p>The registry lists locations but gives no recruitment status for them.</p>"
+        else:
+            sites = "<p>No locations are explicitly listed as recruiting. Check the study page for details and contact information.</p>"
+        if recruiting_sites and recruiting_nearby and len(recruiting_nearby) < len(recruiting_sites):
+            sites += "<p>Other recruiting locations are listed on the study page.</p>"
+    elif recruiting_sites:
         sites = "<ul>" + "".join(f"<li>{escape(_site_label(site))}</li>" for site in recruiting_sites) + "</ul>"
     elif locations and unknown_sites == len(locations):
         sites = "<p>The registry lists locations but gives no recruitment status for them.</p>"
@@ -220,12 +258,14 @@ def search(
     token: str | None = None,
     page: int = 1,
     other_only: bool = False,
+    geo: object = None,
 ) -> TrialPage:
     """Fetch one public registry page for a catalog term."""
     if not isinstance(condition, str) or condition not in CONDITION_NAMES:
         return TrialPage('<p role="status">Select a specific condition from the suggestions first.</p>', failed=True)
     if recruiting_only and other_only:
         return TrialPage('<p role="status">ClinicalTrials.gov results could not be loaded.</p>', failed=True)
+    area = as_zip_area(geo)
     link_params = {"cond": condition}
     params = {"query.cond": condition, "pageSize": PAGE_SIZE, "fields": FIELDS}
     if recruiting_only:
@@ -233,6 +273,10 @@ def search(
         link_params["aggFilters"] = "status:rec"
     elif other_only:
         params["filter.overallStatus"] = ",".join(OTHER_STATUSES)
+    if area:
+        params["filter.geo"] = area.geo_filter
+        link_params["locStr"] = area.zip_code
+        link_params["distance"] = str(area.miles)
     if token:
         params["pageToken"] = token
     else:
@@ -261,7 +305,7 @@ def search(
                 continue
             if other_only and status == RECRUITING:
                 continue
-            rows[nct_id] = _study_row(nct_id, protocol)
+            rows[nct_id] = _study_row(nct_id, protocol, area)
             if status == RECRUITING:
                 title = str(protocol["identificationModule"].get("briefTitle") or "Study title not listed")
                 recruiting_trials.append((nct_id, title, STATUS_LABELS[RECRUITING]))
@@ -292,6 +336,16 @@ def search(
         page_summary = f"<p>Page {page} · {len(rows)} on this page.</p>"
     elif token or next_token:
         page_summary = '<p role="status">No studies to show on this page.</p>'
+    elif area and recruiting_only:
+        page_summary = (
+            f'<p role="status">The registry did not return any trials listed as looking for participants '
+            f"within {area.miles} miles of {escape(area.zip_code)}.</p>"
+        )
+    elif area:
+        page_summary = (
+            f'<p role="status">The registry did not return any matching studies '
+            f"within {area.miles} miles of {escape(area.zip_code)}.</p>"
+        )
     elif recruiting_only:
         page_summary = '<p role="status">The registry did not return any trials listed as looking for participants.</p>'
     elif other_only:
@@ -299,9 +353,14 @@ def search(
     else:
         page_summary = '<p role="status">No matching studies were returned for this search.</p>'
     listings = '<ul class="registry-list">' + "".join(rows.values()) + "</ul>" if rows else ""
+    nearby = (
+        f"<p>Within {area.miles} miles of ZIP {escape(area.zip_code)}.</p>"
+        if area
+        else ""
+    )
     return TrialPage(
         f"<h2>{label}{count}</h2><p>Condition searched: {escape(condition)}.</p>"
-        + page_summary + stamp + registry_link + listings,
+        + nearby + page_summary + stamp + registry_link + listings,
         next_token=next_token,
         study_count=len(rows),
         total=total if type(total) is int else None,
@@ -330,28 +389,29 @@ def load_listings(
     history: ListingHistory | None = None,
     *,
     has_recruiting: bool = False,
+    geo: object = None,
 ) -> tuple[TrialPage, ListingHistory, bool]:
     """Load recruiting listings first, then other registry statuses."""
     history = _history(history)
     if recruiting_only:
         history = tuple(item for item in history if item[0] == "recruiting") or INITIAL_HISTORY
         phase, token = history[-1]
-        page = search(condition, True, token=token, page=len(history))
+        page = search(condition, True, token=token, page=len(history), geo=geo)
         if page.failed:
             return page, history, has_recruiting
         found = page.study_count > 0 or bool(page.next_token) or (page.total or 0) > 0
         return page, history, found
     phase, token = history[-1]
     if phase == "recruiting":
-        page = search(condition, True, token=token, page=len(history))
+        page = search(condition, True, token=token, page=len(history), geo=geo)
         if page.failed:
             return page, history, has_recruiting
         if token is None and len(history) == 1 and page.study_count == 0 and not page.next_token:
             history = (("other", None),)
-            return search(condition, other_only=True, page=1), history, False
+            return search(condition, other_only=True, page=1, geo=geo), history, False
         found = has_recruiting or page.study_count > 0 or bool(page.next_token) or (page.total or 0) > 0
         return page, history, found
-    page = search(condition, other_only=True, token=token, page=len(history))
+    page = search(condition, other_only=True, token=token, page=len(history), geo=geo)
     return page, history, has_recruiting
 
 
@@ -404,7 +464,13 @@ def page_window(current: int, total: int, width: int = PAGE_WINDOW) -> list[int]
     return list(range(start, end + 1))
 
 
-def count_matches(condition: str, *, recruiting_only: bool = False, other_only: bool = False) -> int | None:
+def count_matches(
+    condition: str,
+    *,
+    recruiting_only: bool = False,
+    other_only: bool = False,
+    geo: object = None,
+) -> int | None:
     if not isinstance(condition, str) or condition not in CONDITION_NAMES:
         return None
     if recruiting_only and other_only:
@@ -414,6 +480,9 @@ def count_matches(condition: str, *, recruiting_only: bool = False, other_only: 
         params["filter.overallStatus"] = RECRUITING
     elif other_only:
         params["filter.overallStatus"] = ",".join(OTHER_STATUSES)
+    area = as_zip_area(geo)
+    if area:
+        params["filter.geo"] = area.geo_filter
     try:
         response = requests.get(API, params=params, timeout=15)
         response.raise_for_status()
@@ -430,6 +499,7 @@ def history_for_page(
     recruiting_only: bool,
     history: ListingHistory,
     target: int,
+    geo: object = None,
 ) -> ListingHistory:
     history = _history(history)
     if target < 1:
@@ -437,7 +507,7 @@ def history_for_page(
     if target <= len(history):
         return history[:target]
     while len(history) < target:
-        page, history, _found = load_listings(condition, recruiting_only, history)
+        page, history, _found = load_listings(condition, recruiting_only, history, geo=geo)
         if page.failed or len(history) >= target:
             return history
         if not can_open_next_page(recruiting_only, history, page.next_token, page.failed):

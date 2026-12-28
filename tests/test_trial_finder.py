@@ -19,6 +19,7 @@ from drgood.trial_finder import (
     page_window,
     search,
 )
+from drgood.zip_geo import lookup_zip, resolve_zip_area
 
 
 def study(nct="NCT01234567", *, status="RECRUITING", locations=None, criteria="Adults\n<example>"):
@@ -241,6 +242,54 @@ class TrialFinderTests(unittest.TestCase):
         ]
         history = history_for_page(SPECIFIC_DISEASE_EXAMPLE, True, INITIAL_HISTORY, 2)
         self.assertEqual(history, (("recruiting", None), ("recruiting", "token-2")))
+
+    def test_zip_lookup_and_invalid_zip(self):
+        point = lookup_zip("02139")
+        self.assertIsNotNone(point)
+        area = resolve_zip_area("02139", "50 miles")
+        self.assertEqual(area.zip_code, "02139")
+        self.assertEqual(area.miles, 50)
+        self.assertEqual(resolve_zip_area("abc", "50 miles"), "Enter a 5-digit US ZIP code.")
+        self.assertEqual(resolve_zip_area("00000", "50 miles"), "That ZIP code was not found.")
+
+    @patch("requests.get")
+    def test_zip_filter_adds_geo_and_keeps_nearby_recruiting_sites(self, get):
+        area = resolve_zip_area("02139", "50 miles")
+        get.return_value = response({
+            "studies": [study(locations=[
+                {
+                    "status": "RECRUITING",
+                    "facility": "Nearby <site>",
+                    "city": "Cambridge",
+                    "state": "Massachusetts",
+                    "zip": "02139",
+                    "geoPoint": {"lat": 42.36, "lon": -71.10},
+                },
+                {
+                    "status": "RECRUITING",
+                    "facility": "Far site",
+                    "city": "Tucson",
+                    "state": "Arizona",
+                    "geoPoint": {"lat": 32.22, "lon": -110.93},
+                },
+            ])],
+            "totalCount": 1,
+        })
+        result = search(SPECIFIC_DISEASE_EXAMPLE, recruiting_only=True, geo=area).html
+        params = get.call_args.kwargs["params"]
+        self.assertTrue(params["filter.geo"].startswith("distance("))
+        self.assertIn("50mi", params["filter.geo"])
+        self.assertIn("Within 50 miles of ZIP 02139.", result)
+        self.assertIn("locStr=02139", result)
+        self.assertIn("distance=50", result)
+        self.assertIn("Nearby &lt;site&gt; — Cambridge, Massachusetts", result)
+        self.assertNotIn("Far site", result)
+        self.assertIn("Other recruiting locations are listed on the study page.", result)
+        note = care_team_note(
+            merge_trial_catalog({}, (("NCT01234567", "Trial <title>", "Open (recruiting)"),)),
+            ["NCT01234567"],
+        )
+        self.assertNotIn("02139", note)
 
 
 if __name__ == "__main__":

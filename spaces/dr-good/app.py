@@ -34,6 +34,7 @@ from drgood.guardrails import (
 )
 from drgood.io_util import read_json, slugify
 from drgood import stage_a, stage_b, stage_c, stage_d, stage_e, trial_finder
+from drgood.zip_geo import DEFAULT_RADIUS, RADIUS_CHOICES, resolve_zip_area
 
 ROOT = Path(__file__).resolve().parent
 LOGO = ROOT / "logo.png"
@@ -772,6 +773,7 @@ with gr.Blocks(
         "#trial-pager { justify-content: center; align-items: center; gap: 0.35rem; margin: 0.85rem 0 0.25rem; flex-wrap: wrap; }"
         "#trial-pager button { min-width: 2.4rem !important; }"
         "#trial-page-label { text-align: center; margin: 0.15rem 0 0.5rem; }"
+        "#zip-filter { align-items: end; gap: 0.5rem; flex-wrap: wrap; }"
     ),
     js=APP_JS,
 ) as demo:
@@ -797,6 +799,23 @@ with gr.Blocks(
                 gr.Markdown("### Deeper research\n\nExplore posted study results and preclinical findings separately from the trial listings.")
                 open_research = gr.Button("Open deeper research")
             gr.Markdown(trial_finder.TRIALS_INTRO)
+            with gr.Row(elem_id="zip-filter"):
+                zip_code = gr.Textbox(
+                    label="ZIP code",
+                    placeholder="02139",
+                    lines=1,
+                    elem_id="zip-code",
+                )
+                zip_radius = gr.Dropdown(
+                    choices=list(RADIUS_CHOICES),
+                    value=DEFAULT_RADIUS,
+                    label="Distance",
+                    elem_id="zip-radius",
+                )
+                apply_zip = gr.Button("Filter by ZIP", variant="primary")
+                clear_zip = gr.Button("Clear ZIP")
+            zip_error = gr.Markdown()
+            zip_filter = gr.State(None)
             with gr.Row():
                 change_trial_scope = gr.Button("Show Open Trials", variant="primary")
                 retry_trials = gr.Button("Try again", visible=False)
@@ -923,10 +942,11 @@ with gr.Blocks(
         cursor: tuple,
         catalog: dict | None = None,
         selected: list | None = None,
+        geo: object = None,
     ) -> tuple:
         history, _next_token, had_recruiting, recruiting_total, other_total = _cursor_parts(cursor)
         page, history, has_recruiting = trial_finder.load_listings(
-            condition, only_recruiting, history, has_recruiting=had_recruiting
+            condition, only_recruiting, history, has_recruiting=had_recruiting, geo=geo
         )
         seen_tokens = {token for _phase, token in history if token}
         next_token = page.next_token if page.next_token not in seen_tokens else None
@@ -942,7 +962,7 @@ with gr.Blocks(
                 if recruiting_total is None:
                     recruiting_total = 0
         if not only_recruiting and other_total is None and not page.failed:
-            other_total = trial_finder.count_matches(condition, other_only=True)
+            other_total = trial_finder.count_matches(condition, other_only=True, geo=geo)
         if only_recruiting:
             other_total = 0
         current = len(history)
@@ -981,7 +1001,7 @@ with gr.Blocks(
             "",
         ) + registry_loading()
         yield (gr.skip(),) * 6 + render_registry(
-            value, False, (trial_finder.INITIAL_HISTORY, None, False, None, None), {}, []
+            value, False, (trial_finder.INITIAL_HISTORY, None, False, None, None), {}, [], None
         )
 
     registry_outputs = [
@@ -1004,6 +1024,7 @@ with gr.Blocks(
         catalog: dict,
         selected: list,
         pager_pages: list,
+        geo: object = None,
         *,
         action: str,
         slot: int | None = None,
@@ -1024,7 +1045,7 @@ with gr.Blocks(
         elif action == "page" and isinstance(pager_pages, list) and isinstance(slot, int) and 0 <= slot < len(pager_pages):
             target = pager_pages[slot]
             if isinstance(target, int) and target != len(history):
-                history = trial_finder.history_for_page(condition, only_recruiting, history, target)
+                history = trial_finder.history_for_page(condition, only_recruiting, history, target, geo=geo)
         yield registry_loading()
         yield render_registry(
             condition,
@@ -1032,6 +1053,50 @@ with gr.Blocks(
             (history, next_token, has_recruiting, recruiting_total, other_total),
             catalog,
             selected,
+            geo,
+        )
+
+    def apply_zip_filter(
+        condition: str,
+        only_recruiting: bool,
+        zip_value: str,
+        radius_value: str,
+        catalog: dict,
+        selected: list,
+    ) -> Iterator[tuple]:
+        if condition not in CONDITION_NAMES:
+            return
+        resolved = resolve_zip_area(zip_value, radius_value)
+        if isinstance(resolved, str):
+            yield (resolved, gr.skip()) + (gr.skip(),) * len(registry_outputs)
+            return
+        area = (resolved.zip_code, resolved.miles, resolved.lat, resolved.lon)
+        yield ("", area) + registry_loading()
+        yield ("", area) + render_registry(
+            condition,
+            only_recruiting,
+            (trial_finder.INITIAL_HISTORY, None, False, None, None),
+            catalog,
+            selected,
+            area,
+        )
+
+    def clear_zip_filter(
+        condition: str,
+        only_recruiting: bool,
+        catalog: dict,
+        selected: list,
+    ) -> Iterator[tuple]:
+        if condition not in CONDITION_NAMES:
+            return
+        yield ("", "", None) + registry_loading()
+        yield ("", "", None) + render_registry(
+            condition,
+            only_recruiting,
+            (trial_finder.INITIAL_HISTORY, None, False, None, None),
+            catalog,
+            selected,
+            None,
         )
 
     def show_care_note(catalog: dict, selected: list) -> tuple:
@@ -1052,17 +1117,29 @@ with gr.Blocks(
     ):
         event(
             partial(change_registry_page, action=action),
-            inputs=[selected_condition, recruiting_only, trial_cursor, trial_catalog, trial_picks, pager_pages],
+            inputs=[selected_condition, recruiting_only, trial_cursor, trial_catalog, trial_picks, pager_pages, zip_filter],
             outputs=registry_outputs,
             **registry_queue,
         )
     for slot, button in enumerate(page_buttons):
         button.click(
             partial(change_registry_page, action="page", slot=slot),
-            inputs=[selected_condition, recruiting_only, trial_cursor, trial_catalog, trial_picks, pager_pages],
+            inputs=[selected_condition, recruiting_only, trial_cursor, trial_catalog, trial_picks, pager_pages, zip_filter],
             outputs=registry_outputs,
             **registry_queue,
         )
+    apply_zip.click(
+        apply_zip_filter,
+        inputs=[selected_condition, recruiting_only, zip_code, zip_radius, trial_catalog, trial_picks],
+        outputs=[zip_error, zip_filter, *registry_outputs],
+        **registry_queue,
+    )
+    clear_zip.click(
+        clear_zip_filter,
+        inputs=[selected_condition, recruiting_only, trial_catalog, trial_picks],
+        outputs=[zip_error, zip_code, zip_filter, *registry_outputs],
+        **registry_queue,
+    )
     prepare_note.click(
         show_care_note,
         inputs=[trial_catalog, trial_picks],
@@ -1100,11 +1177,16 @@ with gr.Blocks(
             gr.update(choices=[], value=[], visible=False),
             gr.update(visible=False),
             gr.update(value="", visible=False),
+            "",
+            DEFAULT_RADIUS,
+            "",
+            None,
         ),
         outputs=[
             selected_condition, disease, condition_entry, condition_options, trial_results,
             recruiting_only, trial_cursor, trial_catalog, trial_pager, pager_pages, previous_trials,
             next_trials, trial_page_label, trial_picks, prepare_note, care_note,
+            zip_code, zip_radius, zip_error, zip_filter,
         ],
         queue=False,
         api_name=False,
