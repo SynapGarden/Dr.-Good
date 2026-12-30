@@ -2,7 +2,7 @@
 
 Dr. Good is research software. It is not a medical device, not medical advice, not a diagnosis, and not a treatment recommendation.
 
-Every model score is a hypothesis. Trial summaries describe posted registry records. They do not prove that a treatment works or is safe. A qualified clinician, the original source records, and laboratory measurement remain necessary for any decision about care.
+Trial listings describe public ClinicalTrials.gov records. They do not prove that a study is recruiting at a given site, that a person qualifies, or that a treatment works or is safe. A qualified clinician and the original registry record remain necessary for any decision about care.
 
 ## No warranty
 
@@ -12,11 +12,11 @@ This notice does not add a warranty, support promise, or indemnity. If anyone of
 
 ## Other materials have their own terms
 
-The model weights, training data, ClinicalTrials.gov records, and NVIDIA hosted APIs are governed by their own terms. See [LICENSES.md](LICENSES.md). Those materials are not all open source.
+ClinicalTrials.gov records are governed by their own terms. See [LICENSES.md](LICENSES.md).
 
 ## Your responsibility
 
-You are responsible for how you use this software and its outputs. Do not use a report, docking score, binding score, or ADMET prediction as a substitute for reading the source record or for professional medical judgment.
+You are responsible for how you use this software and its outputs. Do not use a trial listing or care-team note as a substitute for reading the source record or for professional medical judgment.
 
 ## Law that cannot be waived
 
